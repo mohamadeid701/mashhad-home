@@ -1,10 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مشهد هوم</string>
-    <string name="trial">نسخة تجريبية 0.1.0</string>
+    <string name="trial">نسخة تجريبية 0.2.0</string>
     <string name="apps">التطبيقات</string>
-    <string name="open_mashhad">افتح مشهد ماكس</string>
-    <string name="mashhad_missing">مشهد ماكس غير مثبّت على هذا الجهاز</string>
-    <string name="install_first">ثبّت مشهد ماكس أولاً</string>
+    <string name="settings">إعداد</string>
+    <string name="cards">البطاقات</string>
+    <string name="open_mashhad">افتح</string>
+    <string name="mashhad_missing">غير مثبت</string>
+    <string name="download_official">تحميل النسخة الرسمية</string>
+    <string name="download_starting">جاري فتح التحميل…</string>
+    <string name="download_failed">تعذر فتح صفحة التحميل</string>
+    <string name="open_failed">تعذر فتح التطبيق</string>
+    <string name="pick_edition">أكثر من نسخة مثبتة</string>
+    <string name="choose_edition">اختر النسخة</string>
+    <string name="change_edition">تغيير النسخة</string>
+    <string name="prayer">مواقيت الصلاة</string>
+    <string name="pick_city">اختر المدينة</string>
+    <string name="change_city">تغيير المدينة</string>
+    <string name="fajr">الفجر</string>
+    <string name="sunrise">الشروق</string>
+    <string name="dhuhr">الظهر</string>
+    <string name="asr">العصر</string>
+    <string name="maghrib">المغرب</string>
+    <string name="isha">العشاء</string>
+    <string name="show_max">إظهار مشهد ماكس</string>
+    <string name="hide_max">إخفاء مشهد ماكس</string>
+    <string name="show_prayer">إظهار مواقيت الصلاة</string>
+    <string name="hide_prayer">إخفاء مواقيت الصلاة</string>
     <string name="no_apps">لا توجد تطبيقات أخرى</string>
+    <string name="back_hint">رجوع يغلق هذه القائمة</string>
 </resources>

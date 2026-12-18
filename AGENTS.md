@@ -26,5 +26,6 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 0: agree the first test scope.
-Do not start a large port until the owner confirms phase 1 in PLAN.md.
+Phase 1 trial continues on branch `trial/0.2.0` (version 0.2.0). It is not merged to main.
+Read docs/TRIAL-0.2.0.md and docs/PLAN.md before touching the Max card, prayer times, or card visibility.
+Do not add the Quran card or extra themes until the owner approves a design.

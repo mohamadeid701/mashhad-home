@@ -1,13 +1,18 @@
 package shop.mashhad.home
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -16,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -24,32 +30,34 @@ class HomeActivity : Activity() {
     private val arabic = Locale("ar")
     private val clockFormat = SimpleDateFormat("HH:mm", arabic)
     private val dateFormat = SimpleDateFormat("EEEE d MMMM", arabic)
-    private lateinit var clockView: TextView
-    private lateinit var dateView: TextView
-    private var mashhadCard: View? = null
+    private lateinit var store: HomeStore
+    private lateinit var root: FrameLayout
+    private var clockView: TextView? = null
+    private var dateView: TextView? = null
+    private var overlay: View? = null
 
     private val tick = object : Runnable {
         override fun run() {
-            if (::clockView.isInitialized) {
-                val now = Date()
-                clockView.text = clockFormat.format(now)
-                dateView.text = dateFormat.format(now)
-            }
-            handler.postDelayed(this, 30_000L)
+            val now = Date()
+            clockView?.text = clockFormat.format(now)
+            dateView?.text = dateFormat.format(now)
+            val delay = 60_000L - (now.time % 60_000L)
+            handler.postDelayed(this, delay.coerceIn(1_000L, 60_000L))
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(buildScreen())
-        tick.run()
+        store = HomeStore(this)
+        root = FrameLayout(this).apply { setBackgroundColor(NAVY) }
+        setContentView(root)
     }
 
     override fun onResume() {
         super.onResume()
+        if (overlay == null) showHome()
         handler.removeCallbacks(tick)
         tick.run()
-        mashhadCard?.requestFocus()
     }
 
     override fun onPause() {
@@ -57,142 +65,340 @@ class HomeActivity : Activity() {
         super.onPause()
     }
 
-    private fun buildScreen(): View {
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(48), dp(36), dp(48), dp(28))
-            setBackgroundColor(NAVY)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val back = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
+        if (back) {
+            if (event.action == KeyEvent.ACTION_UP && overlay != null) closeOverlay()
+            return true
         }
+        return super.dispatchKeyEvent(event)
+    }
 
+    private fun showHome() {
+        overlay = null
+        root.removeAllViews()
+        val state = store.load()
+        val page = column().apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            clipChildren = false
+            setPadding(dp(36), dp(18), dp(36), dp(8))
+        }
+        root.addView(page, match())
+
+        val settings = textButton(getString(R.string.settings)) { openSettings() }.apply { tag = TAG_SETTINGS }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(label(getString(R.string.app_name), 34f, IVORY, true))
+        val titles = column()
+        titles.addView(label(getString(R.string.app_name), 32f, IVORY, true))
         titles.addView(label(getString(R.string.trial), 14f, MUTED, false))
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        val clockCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END
-        }
-        clockView = label("--:--", 56f, GOLD, true).apply { gravity = Gravity.END }
-        dateView = label("", 16f, IVORY, false).apply { gravity = Gravity.END }
+        val clockCol = column().apply { gravity = Gravity.END }
+        clockView = label("--:--", 58f, GOLD, true).apply { gravity = Gravity.END }
+        dateView = label("", 20f, IVORY, false).apply { gravity = Gravity.END }
         clockCol.addView(clockView)
         clockCol.addView(dateView)
         header.addView(clockCol)
+        header.addView(space(16, horizontal = true))
+        header.addView(settings)
         page.addView(header)
 
-        val apps = AppList.load(this).filter { it.packageName != packageName }
-        val mashhad = apps.firstOrNull { it.packageName == MASHHAD_PACKAGE }
-        val others = apps.filter { it.packageName != MASHHAD_PACKAGE }
+        val installed = installedMax()
+        val cards = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val cardViews = ArrayList<View>()
+        if (state.showMax) cardViews += maxCard(state, installed)
+        if (state.showPrayer) cardViews += prayerCard(state)
+        if (cardViews.isNotEmpty()) {
+            page.addView(gap(10))
+            cardViews.forEach { cards.addView(it, LinearLayout.LayoutParams(dp(400), dp(176)).apply { marginEnd = dp(12) }) }
+            page.addView(cards)
+        }
 
-        page.addView(gap(28))
-        val card = mashhadCard(mashhad)
-        mashhadCard = card
-        page.addView(card, LinearLayout.LayoutParams(dp(480), dp(156)))
-
-        page.addView(gap(28))
+        val apps = AppList.load(this).filter { it.packageName != packageName && it.packageName !in MaxCatalog.packages }
+        page.addView(gap(6))
         page.addView(label(getString(R.string.apps), 16f, GOLD, false))
-        page.addView(gap(12))
-        page.addView(
-            appRow(others, card),
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(140)),
-        )
-        return page
+        page.addView(gap(4))
+        val firstCard = cardViews.firstOrNull()
+        val upTarget = firstCard?.id ?: settings.id
+        page.addView(appRow(apps, upTarget), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(108)))
+        page.addView(View(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val cardButtons = ArrayList<View>()
+        collectTagged(page, TAG_CARD_BUTTON, cardButtons)
+        val appButtons = ArrayList<View>()
+        collectTagged(page, TAG_APP, appButtons)
+        val downTarget = appButtons.firstOrNull()?.id ?: settings.id
+        cardButtons.forEach { it.nextFocusDownId = downTarget }
+        val upFromApps = cardButtons.firstOrNull()?.id ?: settings.id
+        appButtons.forEach { it.nextFocusUpId = upFromApps }
+        settings.nextFocusDownId = cardButtons.firstOrNull()?.id ?: appButtons.firstOrNull()?.id ?: settings.id
+        (cardButtons.firstOrNull() ?: settings).requestFocus()
+        tick.run()
     }
 
-    private fun mashhadCard(app: Launchable?): View {
-        val card = LinearLayout(this).apply {
-            id = View.generateViewId()
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setPadding(dp(24), dp(18), dp(24), dp(18))
-            background = cardBackground(false)
-            setOnFocusChangeListener { view, focused ->
-                view.background = cardBackground(focused)
-                view.scaleX = if (focused) 1.03f else 1f
-                view.scaleY = if (focused) 1.03f else 1f
+    private fun maxCard(state: HomeState, installed: List<InstalledMax>): View {
+        val ids = installed.map { it.packageName }
+        val action = MaxCatalog.decide(ids, state.chosenPackage)
+        val chosen = (action as? MaxCatalog.Action.Open)?.packageName?.let { id -> installed.first { it.packageName == id } }
+        val subtitle = when (action) {
+            is MaxCatalog.Action.Download -> getString(R.string.mashhad_missing)
+            is MaxCatalog.Action.Choose -> getString(R.string.pick_edition)
+            is MaxCatalog.Action.Open -> "${MaxCatalog.titleOf(action.packageName)} · ${chosen?.version ?: ""}"
+        }
+        val card = cardColumn()
+        card.addView(label("مشهد ماكس", 22f, IVORY, true))
+        card.addView(label(subtitle, 15f, MUTED, false))
+        card.addView(gap(8))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        when (action) {
+            is MaxCatalog.Action.Download -> row.addView(textButton(getString(R.string.download_official)) { downloadOfficial() }.apply { tag = TAG_CARD_BUTTON })
+            is MaxCatalog.Action.Choose -> row.addView(textButton(getString(R.string.choose_edition)) { openEditionPicker(installed, launchAfter = true) }.apply { tag = TAG_CARD_BUTTON })
+            is MaxCatalog.Action.Open -> {
+                row.addView(textButton(getString(R.string.open_mashhad)) { launchMax(action.packageName) }.apply { tag = TAG_CARD_BUTTON })
+                if (installed.size > 1) {
+                    row.addView(space(8, horizontal = true))
+                    row.addView(textButton(getString(R.string.change_edition)) { openEditionPicker(installed, launchAfter = true) }.apply { tag = TAG_CARD_BUTTON })
+                }
             }
         }
-        card.addView(label("مشهد ماكس", 28f, IVORY, true))
-        val subtitle = if (app == null) getString(R.string.mashhad_missing) else getString(R.string.open_mashhad)
-        card.addView(label(subtitle, 16f, MUTED, false))
-        card.setOnClickListener {
-            if (app == null) {
-                Toast.makeText(this, getString(R.string.install_first), Toast.LENGTH_SHORT).show()
-            } else {
-                startActivity(app.intent)
-            }
+        card.addView(row)
+        return card
+    }
+
+    private fun prayerCard(state: HomeState): View {
+        val city = Cities.byId(state.cityId)
+        val card = cardColumn()
+        card.addView(label(getString(R.string.prayer), 22f, IVORY, true))
+        if (city == null) {
+            card.addView(label(getString(R.string.pick_city), 15f, MUTED, false))
+            card.addView(gap(8))
+            card.addView(textButton(getString(R.string.pick_city)) { openCities() }.apply { tag = TAG_CARD_BUTTON })
+        } else {
+            val times = Prayer.times(city, LocalDate.now(java.time.ZoneId.of(city.zone)))
+            card.addView(label(city.name, 15f, GOLD, false))
+            card.addView(label(prayerLine(getString(R.string.fajr), times.fajr, getString(R.string.dhuhr), times.dhuhr), 15f, IVORY, false))
+            card.addView(label(prayerLine(getString(R.string.asr), times.asr, getString(R.string.maghrib), times.maghrib), 15f, IVORY, false))
+            card.addView(label("${getString(R.string.isha)} ${times.isha}   ${getString(R.string.sunrise)} ${times.sunrise}", 15f, IVORY, false))
+            card.addView(gap(6))
+            card.addView(textButton(getString(R.string.change_city)) { openCities() }.apply { tag = TAG_CARD_BUTTON })
         }
         return card
     }
 
-    private fun appRow(apps: List<Launchable>, card: View): View {
+    private fun prayerLine(a: String, at: String, b: String, bt: String) = "$a $at    $b $bt"
+
+    private fun appRow(apps: List<Launchable>, upId: Int): View {
         if (apps.isEmpty()) return label(getString(R.string.no_apps), 16f, MUTED, false)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.CENTER_VERTICAL
         }
-        var firstId = View.NO_ID
-        for (app in apps) {
-            val tile = appTile(app, card)
-            if (firstId == View.NO_ID) firstId = tile.id
-            row.addView(tile, LinearLayout.LayoutParams(dp(148), dp(124)).apply {
-                marginEnd = dp(12)
-            })
+        apps.forEach { app ->
+            val tile = appTile(app, upId)
+            row.addView(tile, LinearLayout.LayoutParams(dp(128), dp(100)).apply { marginEnd = dp(10) })
         }
-        card.nextFocusDownId = firstId
-        val scroller = HorizontalScrollView(this).apply {
+        return HorizontalScrollView(this).apply {
             isFocusable = false
             isHorizontalScrollBarEnabled = false
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             addView(row)
         }
-        return scroller
     }
 
-    private fun appTile(app: Launchable, card: View): View {
-        val tile = LinearLayout(this).apply {
+    private fun appTile(app: Launchable, upId: Int): View {
+        val tile = column().apply {
             id = View.generateViewId()
-            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             isFocusable = true
-            nextFocusUpId = card.id
-            setPadding(dp(8), dp(10), dp(8), dp(8))
-            background = cardBackground(false)
+            nextFocusUpId = upId
+            tag = TAG_APP
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = plate(false)
+            setOnFocusChangeListener { view, focused -> paint(view, focused) }
+            setOnClickListener { startActivity(app.intent) }
         }
-        val icon = ImageView(this).apply {
+        tile.addView(ImageView(this).apply {
             setImageDrawable(app.icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        tile.addView(icon, LinearLayout.LayoutParams(dp(52), dp(52)))
-        tile.addView(gap(8))
-        val name = label(app.label, 13f, IVORY, false).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-        }
-        tile.addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        tile.setOnFocusChangeListener { view, focused ->
-            view.background = cardBackground(focused)
-            view.scaleX = if (focused) 1.06f else 1f
-            view.scaleY = if (focused) 1.06f else 1f
-            if (focused) view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), false)
-        }
-        tile.setOnClickListener { startActivity(app.intent) }
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        tile.addView(label(app.label, 13f, IVORY, false).apply { gravity = Gravity.CENTER; maxLines = 1 })
         return tile
     }
 
-    private fun cardBackground(focused: Boolean): GradientDrawable {
+    private fun openEditionPicker(installed: List<InstalledMax>, launchAfter: Boolean) {
+        val rows = installed.map { item ->
+            "${item.title} · ${item.version}" to {
+                val state = store.load()
+                store.save(state.copy(chosenPackage = item.packageName))
+                closeOverlay()
+                if (launchAfter) launchMax(item.packageName) else showHome()
+            }
+        }
+        showList(getString(R.string.choose_edition), rows)
+    }
+
+    private fun openCities() {
+        val rows = Cities.all.map { city ->
+            city.name to {
+                store.save(store.load().copy(cityId = city.id))
+                closeOverlay()
+                showHome()
+            }
+        }
+        showList(getString(R.string.pick_city), rows)
+    }
+
+    private fun openSettings() {
+        val state = store.load()
+        val rows = listOf(
+            (if (state.showMax) getString(R.string.hide_max) else getString(R.string.show_max)) to {
+                store.save(store.load().copy(showMax = !store.load().showMax))
+                closeOverlay()
+                showHome()
+            },
+            (if (state.showPrayer) getString(R.string.hide_prayer) else getString(R.string.show_prayer)) to {
+                store.save(store.load().copy(showPrayer = !store.load().showPrayer))
+                closeOverlay()
+                showHome()
+            },
+        )
+        showList(getString(R.string.cards), rows)
+    }
+
+    private fun showList(title: String, rows: List<Pair<String, () -> Unit>>) {
+        closeOverlay()
+        val panel = column().apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(NAVY)
+            setPadding(dp(80), dp(36), dp(80), dp(36))
+        }
+        panel.addView(label(title, 28f, GOLD, true))
+        panel.addView(label(getString(R.string.back_hint), 14f, MUTED, false))
+        panel.addView(gap(16))
+        rows.forEach { (titleText, action) ->
+            panel.addView(textButton(titleText, action), LinearLayout.LayoutParams(dp(520), LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+        }
+        overlay = panel
+        root.addView(panel, match())
+        panel.getChildAt(3)?.requestFocus()
+    }
+
+    private fun closeOverlay() {
+        overlay?.let { root.removeView(it) }
+        overlay = null
+        if (root.childCount == 0) {
+            showHome()
+            return
+        }
+        val buttons = ArrayList<View>()
+        collectTagged(root, TAG_CARD_BUTTON, buttons)
+        val settings = ArrayList<View>()
+        collectTagged(root, TAG_SETTINGS, settings)
+        (buttons.firstOrNull() ?: settings.firstOrNull())?.requestFocus()
+    }
+
+    private fun collectTagged(view: View, tag: String, into: MutableList<View>) {
+        if (view.tag == tag) into.add(view)
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) collectTagged(view.getChildAt(i), tag, into)
+        }
+    }
+
+    private fun downloadOfficial() {
+        Toast.makeText(this, getString(R.string.download_starting), Toast.LENGTH_SHORT).show()
+        Thread {
+            val url = try {
+                val conn = java.net.URL(MaxCatalog.OFFICIAL_INDEX).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                conn.setRequestProperty("Accept", "application/json")
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                MaxCatalog.officialApkUrl(body)
+            } catch (_: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (url == null) {
+                    Toast.makeText(this, getString(R.string.download_failed), Toast.LENGTH_LONG).show()
+                } else {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this, getString(R.string.download_failed), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun launchMax(packageName: String) {
+        val explicit = Intent().setClassName(packageName, MaxCatalog.ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(explicit)
+        } catch (_: ActivityNotFoundException) {
+            val fallback = packageManager.getLaunchIntentForPackage(packageName)
+            if (fallback == null) {
+                Toast.makeText(this, getString(R.string.open_failed), Toast.LENGTH_SHORT).show()
+            } else {
+                startActivity(fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
+    private fun installedMax(): List<InstalledMax> {
+        val pm = packageManager
+        return MaxCatalog.editions.mapNotNull { edition ->
+            try {
+                @Suppress("DEPRECATION")
+                val info = pm.getPackageInfo(edition.packageName, 0)
+                InstalledMax(edition.packageName, edition.title, info.versionName ?: "")
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+    }
+
+    private fun cardColumn(): LinearLayout = column().apply {
+        id = View.generateViewId()
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = plate(false)
+        isFocusable = false
+    }
+
+    private fun textButton(value: String, onOk: () -> Unit): TextView {
+        return TextView(this).apply {
+            id = View.generateViewId()
+            text = value
+            setTextColor(IVORY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            minWidth = dp(112)
+            background = plate(false)
+            setOnFocusChangeListener { view, focused -> paint(view, focused) }
+            setOnClickListener { onOk() }
+        }
+    }
+
+    private fun paint(view: View, focused: Boolean) {
+        view.background = plate(focused)
+        view.scaleX = if (focused) 1.06f else 1f
+        view.scaleY = if (focused) 1.06f else 1f
+        if (focused) view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), false)
+    }
+
+    private fun plate(focused: Boolean): GradientDrawable {
         return GradientDrawable().apply {
-            cornerRadius = dp(18).toFloat()
+            cornerRadius = dp(16).toFloat()
             setColor(if (focused) 0xFF163044.toInt() else CARD)
-            setStroke(dp(if (focused) 3 else 1), if (focused) GOLD else 0x33E6BC6A)
+            setStroke(dp(if (focused) 4 else 1), if (focused) GOLD else 0x66E6BC6A)
         }
     }
 
@@ -202,24 +408,32 @@ class HomeActivity : Activity() {
             setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
             if (bold) setTypeface(typeface, Typeface.BOLD)
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             isFocusable = false
         }
     }
 
-    private fun gap(dpSize: Int): View {
-        return View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(dpSize))
-        }
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun gap(size: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(size)) }
+    private fun space(size: Int, horizontal: Boolean) = View(this).apply {
+        layoutParams = if (horizontal) LinearLayout.LayoutParams(dp(size), 1) else LinearLayout.LayoutParams(1, dp(size))
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun match() = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    data class InstalledMax(val packageName: String, val title: String, val version: String)
 
     companion object {
-        const val MASHHAD_PACKAGE = "shop.mashhad.tv"
         const val NAVY = 0xFF020816.toInt()
         const val IVORY = 0xFFF5F6FA.toInt()
         const val GOLD = 0xFFE6BC6A.toInt()
         const val CARD = 0xFF0C1824.toInt()
         const val MUTED = 0xFF9AA3B2.toInt()
+        const val TAG_CARD_BUTTON = "card-button"
+        const val TAG_APP = "app-tile"
+        const val TAG_SETTINGS = "settings"
     }
 }
