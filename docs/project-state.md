@@ -1,25 +1,17 @@
 # Project State - مشهد هوم
 
-**Date**: 2026-12-18  
-**Version**: 0.1 (setup)
+**Date**: 2026-12-18
+**Version**: 0.1 (plan only, no app code yet)
 
-## Decisions
-- Name: مشهد هوم (Mashhad Home)
-- Separate from Mashhad Max app
-- Free launcher
-- Distribution primarily via website APK
-- Base technology: Adapt from Sukoon TV (Kotlin + Android Views)
-- Design: Dark cinematic, gold accents, Arabic-friendly
-- Featured content: Mashhad Max card on home screen
+## Locked until the owner says otherwise
+- Name: مشهد هوم
+- Owned, separate launcher
+- Free
+- Website APK first
+- mashhadmax.com stays with the main app
 
-## Next Steps
-1. Clone/adapt Sukoon TV structure into this repo
-2. Rebrand (name, colors, package)
-3. Add Mashhad Max featured section
-4. Build first test APK
-5. Test on TV Box (Baumen or similar)
+## Open
+See [PLAN.md](PLAN.md). Technical base, prayer screensaver, cleaner tools, lyrics, and license are not locked.
 
-## Notes
-- User prefers simple Arabic explanations
-- User does not know design or programming — choose safest options
-- Keep performance high on low-end devices
+## Now
+Waiting for the owner to confirm phase 1 scope before any launcher code is added.
