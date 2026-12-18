@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مشهد هوم</string>
+    <string name="trial">نسخة تجريبية 0.1.0</string>
+    <string name="apps">التطبيقات</string>
+    <string name="open_mashhad">افتح مشهد ماكس</string>
+    <string name="mashhad_missing">مشهد ماكس غير مثبّت على هذا الجهاز</string>
+    <string name="install_first">ثبّت مشهد ماكس أولاً</string>
+    <string name="no_apps">لا توجد تطبيقات أخرى</string>
+</resources>
