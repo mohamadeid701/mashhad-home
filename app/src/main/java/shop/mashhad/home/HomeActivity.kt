@@ -1,6 +1,7 @@
 package shop.mashhad.home
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -86,8 +87,10 @@ class HomeActivity : Activity() {
         page.addView(header)
 
         val apps = AppList.load(this).filter { it.packageName != packageName }
-        val mashhad = apps.firstOrNull { it.packageName == MASHHAD_PACKAGE }
-        val others = apps.filter { it.packageName != MASHHAD_PACKAGE }
+        val mashhad = MASHHAD_MAX_PACKAGES.firstNotNullOfOrNull { packageId ->
+            apps.firstOrNull { it.packageName == packageId }
+        }
+        val others = apps.filter { it.packageName != mashhad?.packageName }
 
         page.addView(gap(28))
         val card = mashhadCard(mashhad)
@@ -126,7 +129,12 @@ class HomeActivity : Activity() {
             if (app == null) {
                 Toast.makeText(this, getString(R.string.install_first), Toast.LENGTH_SHORT).show()
             } else {
-                startActivity(app.intent)
+                try {
+                    startActivity(app.intent)
+                } catch (_: ActivityNotFoundException) {
+                    // The app may have been removed or disabled since the list was built.
+                    Toast.makeText(this, R.string.mashhad_missing, Toast.LENGTH_SHORT).show()
+                }
             }
         }
         return card
@@ -215,7 +223,11 @@ class HomeActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        const val MASHHAD_PACKAGE = "shop.mashhad.tv"
+        private val MASHHAD_MAX_PACKAGES = listOf(
+            "com.mashhadmax.tv",
+            "com.mashhadmax.tv.play",
+            "com.mashhadmax.tv.lab",
+        )
         const val NAVY = 0xFF020816.toInt()
         const val IVORY = 0xFFF5F6FA.toInt()
         const val GOLD = 0xFFE6BC6A.toInt()
