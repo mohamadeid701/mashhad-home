@@ -7,3 +7,12 @@ build/
 *.iml
 captures/
 .DS_Store
+
+# Release credentials and private recovery archives
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.dpapi
+Signing-Password.txt
+MashhadHome-Recovery*.zip
