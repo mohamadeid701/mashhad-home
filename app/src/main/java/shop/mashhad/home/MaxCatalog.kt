@@ -6,13 +6,14 @@ package shop.mashhad.home
  * The older shop.mashhad.tv app is a different product and is not one of these three.
  */
 object MaxCatalog {
+    const val DOWNLOADER = "com.mashhadmax.tv"
     const val ACTIVITY = "com.mashhadmax.tv.MainActivity"
     const val OFFICIAL_INDEX = "https://mashhadmax.com/download/max/latest.json"
 
     data class Edition(val packageName: String, val title: String)
 
     val editions = listOf(
-        Edition("com.mashhadmax.tv", "نسخة اللوحة"),
+        Edition("com.mashhadmax.tv", "نسخة الدونلودر"),
         Edition("com.mashhadmax.tv.play", "جوجل بلاي"),
         Edition("com.mashhadmax.tv.lab", "التجريبية"),
     )
@@ -32,8 +33,9 @@ object MaxCatalog {
         val present = editions.map { it.packageName }.filter { it in installed }
         return when {
             present.isEmpty() -> Action.Download
-            present.size == 1 -> Action.Open(present[0])
             savedPackage in present -> Action.Open(savedPackage)
+            DOWNLOADER in present -> Action.Open(DOWNLOADER)
+            present.size == 1 -> Action.Open(present[0])
             else -> Action.Choose
         }
     }

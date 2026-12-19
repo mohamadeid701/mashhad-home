@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -95,8 +96,8 @@ class HomeActivity : Activity() {
         titles.addView(label(getString(R.string.trial), 14f, MUTED, false))
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val clockCol = column().apply { gravity = Gravity.END }
-        clockView = label("--:--", 58f, GOLD, true).apply { gravity = Gravity.END }
-        dateView = label("", 20f, IVORY, false).apply { gravity = Gravity.END }
+        clockView = label("--:--", 64f, GOLD, true).apply { gravity = Gravity.END }
+        dateView = label("", 22f, IVORY, false).apply { gravity = Gravity.END }
         clockCol.addView(clockView)
         clockCol.addView(dateView)
         header.addView(clockCol)
@@ -124,7 +125,7 @@ class HomeActivity : Activity() {
         page.addView(gap(4))
         val firstCard = cardViews.firstOrNull()
         val upTarget = firstCard?.id ?: settings.id
-        page.addView(appRow(apps, upTarget), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(108)))
+        page.addView(appRow(apps, upTarget), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(124)))
         page.addView(View(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val cardButtons = ArrayList<View>()
@@ -171,20 +172,25 @@ class HomeActivity : Activity() {
 
     private fun prayerCard(state: HomeState): View {
         val city = Cities.byId(state.cityId)
+        val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
         val card = cardColumn()
         card.addView(label(getString(R.string.prayer), 22f, IVORY, true))
         if (city == null) {
-            card.addView(label(getString(R.string.pick_city), 15f, MUTED, false))
+            val hint = if (country == null) getString(R.string.pick_country) else "${country.name} · ${getString(R.string.pick_city)}"
+            card.addView(label(hint, 15f, MUTED, false))
             card.addView(gap(8))
-            card.addView(textButton(getString(R.string.pick_city)) { openCities() }.apply { tag = TAG_CARD_BUTTON })
+            val label = if (country == null) getString(R.string.pick_country) else getString(R.string.pick_city)
+            val open = if (country == null) ({ openCountries() }) else ({ openCities(country.id) })
+            card.addView(textButton(label) { open() }.apply { tag = TAG_CARD_BUTTON })
         } else {
+            val place = listOfNotNull(country?.name, city.name).joinToString(" · ")
             val times = Prayer.times(city, LocalDate.now(java.time.ZoneId.of(city.zone)))
-            card.addView(label(city.name, 15f, GOLD, false))
+            card.addView(label(place, 15f, GOLD, false))
             card.addView(label(prayerLine(getString(R.string.fajr), times.fajr, getString(R.string.dhuhr), times.dhuhr), 15f, IVORY, false))
             card.addView(label(prayerLine(getString(R.string.asr), times.asr, getString(R.string.maghrib), times.maghrib), 15f, IVORY, false))
             card.addView(label("${getString(R.string.isha)} ${times.isha}   ${getString(R.string.sunrise)} ${times.sunrise}", 15f, IVORY, false))
             card.addView(gap(6))
-            card.addView(textButton(getString(R.string.change_city)) { openCities() }.apply { tag = TAG_CARD_BUTTON })
+            card.addView(textButton(getString(R.string.change_place)) { openCountries() }.apply { tag = TAG_CARD_BUTTON })
         }
         return card
     }
@@ -199,7 +205,7 @@ class HomeActivity : Activity() {
         }
         apps.forEach { app ->
             val tile = appTile(app, upId)
-            row.addView(tile, LinearLayout.LayoutParams(dp(128), dp(100)).apply { marginEnd = dp(10) })
+            row.addView(tile, LinearLayout.LayoutParams(dp(156), dp(116)).apply { marginEnd = dp(12) })
         }
         return HorizontalScrollView(this).apply {
             isFocusable = false
@@ -216,16 +222,19 @@ class HomeActivity : Activity() {
             isFocusable = true
             nextFocusUpId = upId
             tag = TAG_APP
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(10), dp(10), dp(10), dp(8))
             background = plate(false)
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             setOnFocusChangeListener { view, focused -> paint(view, focused) }
             setOnClickListener { startActivity(app.intent) }
         }
         tile.addView(ImageView(this).apply {
             setImageDrawable(app.icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-        }, LinearLayout.LayoutParams(dp(52), dp(52)))
-        tile.addView(label(app.label, 13f, IVORY, false).apply { gravity = Gravity.CENTER; maxLines = 1 })
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        tile.addView(gap(6))
+        tile.addView(label(app.label, 14f, IVORY, false).apply { gravity = Gravity.CENTER })
         return tile
     }
 
@@ -241,10 +250,23 @@ class HomeActivity : Activity() {
         showList(getString(R.string.choose_edition), rows)
     }
 
-    private fun openCities() {
-        val rows = Cities.all.map { city ->
+    private fun openCountries() {
+        val rows = Cities.countries.map { country ->
+            country.name to {
+                val cities = Cities.inCountry(country.id)
+                val only = cities.singleOrNull()
+                store.save(store.load().copy(countryId = country.id, cityId = only?.id.orEmpty()))
+                closeOverlay()
+                if (only == null) openCities(country.id) else showHome()
+            }
+        }
+        showList(getString(R.string.pick_country), rows)
+    }
+
+    private fun openCities(countryId: String) {
+        val rows = Cities.inCountry(countryId).map { city ->
             city.name to {
-                store.save(store.load().copy(cityId = city.id))
+                store.save(store.load().copy(countryId = countryId, cityId = city.id))
                 closeOverlay()
                 showHome()
             }
@@ -265,6 +287,10 @@ class HomeActivity : Activity() {
                 closeOverlay()
                 showHome()
             },
+            getString(R.string.make_home) to {
+                closeOverlay()
+                offerAsHome()
+            },
         )
         showList(getString(R.string.cards), rows)
     }
@@ -274,17 +300,36 @@ class HomeActivity : Activity() {
         val panel = column().apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setBackgroundColor(NAVY)
-            setPadding(dp(80), dp(36), dp(80), dp(36))
+            setPadding(dp(80), dp(28), dp(80), dp(24))
         }
         panel.addView(label(title, 28f, GOLD, true))
         panel.addView(label(getString(R.string.back_hint), 14f, MUTED, false))
-        panel.addView(gap(16))
+        panel.addView(gap(12))
+        val list = column()
+        var first: View? = null
         rows.forEach { (titleText, action) ->
-            panel.addView(textButton(titleText, action), LinearLayout.LayoutParams(dp(520), LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+            val button = textButton(titleText, action)
+            if (first == null) first = button
+            list.addView(button, LinearLayout.LayoutParams(dp(520), LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
         }
+        val scroll = ScrollView(this).apply {
+            isFocusable = false
+            isVerticalScrollBarEnabled = false
+            addView(list)
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         overlay = panel
         root.addView(panel, match())
-        panel.getChildAt(3)?.requestFocus()
+        first?.requestFocus()
+    }
+
+    private fun offerAsHome() {
+        val settings = Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(settings)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, getString(R.string.make_home_hint), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun closeOverlay() {
@@ -368,6 +413,8 @@ class HomeActivity : Activity() {
         setPadding(dp(14), dp(10), dp(14), dp(10))
         background = plate(false)
         isFocusable = false
+        clipToOutline = true
+        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
     }
 
     private fun textButton(value: String, onOk: () -> Unit): TextView {
@@ -396,7 +443,7 @@ class HomeActivity : Activity() {
 
     private fun plate(focused: Boolean): GradientDrawable {
         return GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
+            cornerRadius = dp(18).toFloat()
             setColor(if (focused) 0xFF163044.toInt() else CARD)
             setStroke(dp(if (focused) 4 else 1), if (focused) GOLD else 0x66E6BC6A)
         }

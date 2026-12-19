@@ -26,6 +26,7 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial continues on branch `trial/0.2.0` (version 0.2.0). It is not merged to main.
-Read docs/TRIAL-0.2.0.md and docs/PLAN.md before touching the Max card, prayer times, or card visibility.
+Phase 1 trial is on branch `trial/0.3.0` (version 0.3.0), not merged to main.
+`trial/0.2.0` remains the previous trial. Read docs/TRIAL-0.3.0.md before changing prayer, boot, or the Max card.
+Prefer the downloader package `com.mashhadmax.tv` when it is installed, unless the user already saved another installed edition.
 Do not add the Quran card or extra themes until the owner approves a design.

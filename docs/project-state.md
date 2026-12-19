@@ -1,23 +1,19 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-19
-**Version**: 0.2.0 trial on branch `trial/0.2.0` (not merged to main)
+**Version**: 0.3.0 on branch `trial/0.3.0`
+**Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
-- Original launcher code is in this repo. Nothing was copied from Sukoon, Luncher, or Koolest.
-- Package: `shop.mashhad.home`
-- 0.1.0 looked for `shop.mashhad.tv` only. That is a different app, so مشهد ماكس looked missing.
-- 0.2.0 discovers the three Mashhad Max ids from mashhad-tv `android-tv/max/build.gradle.kts`:
-  - `com.mashhadmax.tv` (panel / site)
-  - `com.mashhadmax.tv.play` (Google Play)
-  - `com.mashhadmax.tv.lab` (trial)
-- One installed edition opens. Several editions ask once and the choice is saved. None offers the official https://mashhadmax.com APK with the user's consent. The Max APK is not bundled.
-- Prayer times use a city the user picks. No location permission.
-- The user can hide the Max card and the prayer card. The choice is stored on device.
-- Quran card and extra themes stay later.
-- Trial APK 0.1.0: https://github.com/mohamadeid701/mashhad-home/releases/tag/v0.1.0-trial
+- Prayer starts with a country, then a city when that country has more than one.
+- Country, city, visible cards, and the chosen Max edition stay in SharedPreferences across reboot.
+- `BootReceiver` opens مشهد هوم after boot. It cannot forcibly replace the ROM launcher.
+- Settings includes "اجعلها الشاشة الرئيسية", which opens the system home picker when the box allows it.
+- Clock is 64sp. App tiles are larger rounded cards.
+- Downloader edition `com.mashhadmax.tv` is preferred when it is installed and the user has not chosen another installed edition.
+- The download button opens only an `https://mashhadmax.com/...apk` link. Max is not bundled.
 
-## Still open
-Prayer screensaver, cleaner tools, file transfer, lyrics, weather, Quran card, extra themes, and license choice.
-The trial is signed with a debug key, so a later release key will not update over it without uninstalling.
-Device checks (remote, back, launching Max, prefs after reboot) still need Muhammad's box. JVM tests do not replace that.
+## Still needs Muhammad's box
+Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.
+## Later
+Quran card, extra themes, cleaner, azan screensaver.

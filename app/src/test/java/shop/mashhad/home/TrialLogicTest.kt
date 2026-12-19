@@ -28,13 +28,23 @@ class TrialLogicTest {
 
     @Test
     fun severalEditionsAskUntilAChoiceIsSaved() {
-        val installed = MaxCatalog.packages.toList()
-        assertTrue(MaxCatalog.decide(installed, "") is MaxCatalog.Action.Choose)
+        val playAndLab = listOf("com.mashhadmax.tv.play", "com.mashhadmax.tv.lab")
+        assertTrue(MaxCatalog.decide(playAndLab, "") is MaxCatalog.Action.Choose)
         assertEquals(
             MaxCatalog.Action.Open("com.mashhadmax.tv.lab"),
-            MaxCatalog.decide(installed, "com.mashhadmax.tv.lab"),
+            MaxCatalog.decide(playAndLab, "com.mashhadmax.tv.lab"),
         )
-        assertTrue(MaxCatalog.decide(installed, "com.mashhadmax.tv.missing") is MaxCatalog.Action.Choose)
+        assertTrue(MaxCatalog.decide(playAndLab, "com.mashhadmax.tv.missing") is MaxCatalog.Action.Choose)
+    }
+
+    @Test
+    fun downloaderEditionIsPreferredUntilTheUserPicksAnother() {
+        val installed = MaxCatalog.packages.toList()
+        assertEquals(MaxCatalog.Action.Open(MaxCatalog.DOWNLOADER), MaxCatalog.decide(installed, ""))
+        assertEquals(
+            MaxCatalog.Action.Open("com.mashhadmax.tv.play"),
+            MaxCatalog.decide(installed, "com.mashhadmax.tv.play"),
+        )
     }
 
     @Test
@@ -47,9 +57,27 @@ class TrialLogicTest {
 
     @Test
     fun cardChoicesSurviveARoundTrip() {
-        val state = HomeState(showMax = false, showPrayer = true, cityId = "makkah", chosenPackage = "com.mashhadmax.tv.lab")
+        val state = HomeState(
+            showMax = false,
+            showPrayer = true,
+            cityId = "makkah",
+            chosenPackage = "com.mashhadmax.tv.lab",
+            countryId = "sa",
+        )
         assertEquals(state, HomeState.decode(state.encode()))
         assertEquals(HomeState(), HomeState.decode(null))
+        assertEquals("sa", HomeState.decode("1\n1\nmakkah\n").countryId)
+    }
+
+    @Test
+    fun countriesLeadToTheirCities() {
+        assertTrue(Cities.countries.size >= 20)
+        assertTrue(Cities.inCountry("sa").map { it.id }.containsAll(listOf("makkah", "riyadh", "jeddah")))
+        assertEquals("لبنان", Cities.countryById("lb")?.name)
+        Cities.all.forEach { city ->
+            java.time.ZoneId.of(city.zone)
+            assertEquals(city.countryId, Cities.countryById(city.countryId)?.id)
+        }
     }
 
     @Test

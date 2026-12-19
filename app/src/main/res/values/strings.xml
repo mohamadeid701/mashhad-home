@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مشهد هوم</string>
-    <string name="trial">نسخة تجريبية 0.2.0</string>
+    <string name="trial">نسخة 0.3.0</string>
     <string name="apps">التطبيقات</string>
     <string name="settings">إعداد</string>
     <string name="cards">البطاقات</string>
     <string name="open_mashhad">افتح</string>
     <string name="mashhad_missing">غير مثبت</string>
-    <string name="download_official">تحميل النسخة الرسمية</string>
+    <string name="download_official">تحميل نسخة الدونلودر</string>
     <string name="download_starting">جاري فتح التحميل…</string>
     <string name="download_failed">تعذر فتح صفحة التحميل</string>
     <string name="open_failed">تعذر فتح التطبيق</string>
@@ -15,8 +15,9 @@
     <string name="choose_edition">اختر النسخة</string>
     <string name="change_edition">تغيير النسخة</string>
     <string name="prayer">مواقيت الصلاة</string>
+    <string name="pick_country">اختر الدولة</string>
     <string name="pick_city">اختر المدينة</string>
-    <string name="change_city">تغيير المدينة</string>
+    <string name="change_place">تغيير المكان</string>
     <string name="fajr">الفجر</string>
     <string name="sunrise">الشروق</string>
     <string name="dhuhr">الظهر</string>
@@ -29,4 +30,6 @@
     <string name="hide_prayer">إخفاء مواقيت الصلاة</string>
     <string name="no_apps">لا توجد تطبيقات أخرى</string>
     <string name="back_hint">رجوع يغلق هذه القائمة</string>
+    <string name="make_home">اجعلها الشاشة الرئيسية</string>
+    <string name="make_home_hint">اضغط زر Home في الريموت واختر مشهد هوم</string>
 </resources>

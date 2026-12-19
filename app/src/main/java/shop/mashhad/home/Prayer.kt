@@ -89,38 +89,61 @@ object Prayer {
     }
 }
 
-data class City(val id: String, val name: String, val latitude: Double, val longitude: Double, val zone: String)
+data class City(
+    val id: String,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val zone: String,
+    val countryId: String,
+    val countryName: String,
+)
+
+data class Country(val id: String, val name: String)
 
 object Cities {
     val all = listOf(
-        City("makkah", "مكة", 21.4225, 39.8262, "Asia/Riyadh"),
-        City("madinah", "المدينة", 24.4672, 39.6112, "Asia/Riyadh"),
-        City("riyadh", "الرياض", 24.7136, 46.6753, "Asia/Riyadh"),
-        City("jeddah", "جدة", 21.5433, 39.1728, "Asia/Riyadh"),
-        City("dammam", "الدمام", 26.4207, 50.0888, "Asia/Riyadh"),
-        City("cairo", "القاهرة", 30.0444, 31.2357, "Africa/Cairo"),
-        City("alexandria", "الإسكندرية", 31.2001, 29.9187, "Africa/Cairo"),
-        City("damascus", "دمشق", 33.5138, 36.2765, "Asia/Damascus"),
-        City("aleppo", "حلب", 36.2021, 37.1343, "Asia/Damascus"),
-        City("beirut", "بيروت", 33.8938, 35.5018, "Asia/Beirut"),
-        City("amman", "عمّان", 31.9454, 35.9284, "Asia/Amman"),
-        City("jerusalem", "القدس", 31.7683, 35.2137, "Asia/Jerusalem"),
-        City("baghdad", "بغداد", 33.3152, 44.3661, "Asia/Baghdad"),
-        City("dubai", "دبي", 25.2048, 55.2708, "Asia/Dubai"),
-        City("doha", "الدوحة", 25.2854, 51.5310, "Asia/Qatar"),
-        City("kuwait", "الكويت", 29.3759, 47.9774, "Asia/Kuwait"),
-        City("manama", "المنامة", 26.2235, 50.5876, "Asia/Bahrain"),
-        City("muscat", "مسقط", 23.5880, 58.3829, "Asia/Muscat"),
-        City("sanaa", "صنعاء", 15.3694, 44.1910, "Asia/Aden"),
-        City("tunis", "تونس", 36.8065, 10.1815, "Africa/Tunis"),
-        City("algiers", "الجزائر", 36.7538, 3.0588, "Africa/Algiers"),
-        City("rabat", "الرباط", 34.0209, -6.8416, "Africa/Casablanca"),
-        City("tripoli", "طرابلس", 32.8872, 13.1913, "Africa/Tripoli"),
-        City("istanbul", "إسطنبول", 41.0082, 28.9784, "Europe/Istanbul"),
-        City("berlin", "برلين", 52.5200, 13.4050, "Europe/Berlin"),
+        City("makkah", "مكة", 21.4225, 39.8262, "Asia/Riyadh", "sa", "السعودية"),
+        City("madinah", "المدينة", 24.4672, 39.6112, "Asia/Riyadh", "sa", "السعودية"),
+        City("riyadh", "الرياض", 24.7136, 46.6753, "Asia/Riyadh", "sa", "السعودية"),
+        City("jeddah", "جدة", 21.5433, 39.1728, "Asia/Riyadh", "sa", "السعودية"),
+        City("dammam", "الدمام", 26.4207, 50.0888, "Asia/Riyadh", "sa", "السعودية"),
+        City("cairo", "القاهرة", 30.0444, 31.2357, "Africa/Cairo", "eg", "مصر"),
+        City("alexandria", "الإسكندرية", 31.2001, 29.9187, "Africa/Cairo", "eg", "مصر"),
+        City("damascus", "دمشق", 33.5138, 36.2765, "Asia/Damascus", "sy", "سوريا"),
+        City("aleppo", "حلب", 36.2021, 37.1343, "Asia/Damascus", "sy", "سوريا"),
+        City("beirut", "بيروت", 33.8938, 35.5018, "Asia/Beirut", "lb", "لبنان"),
+        City("amman", "عمّان", 31.9454, 35.9284, "Asia/Amman", "jo", "الأردن"),
+        City("jerusalem", "القدس", 31.7683, 35.2137, "Asia/Jerusalem", "ps", "فلسطين"),
+        City("baghdad", "بغداد", 33.3152, 44.3661, "Asia/Baghdad", "iq", "العراق"),
+        City("sanaa", "صنعاء", 15.3694, 44.1910, "Asia/Aden", "ye", "اليمن"),
+        City("dubai", "دبي", 25.2048, 55.2708, "Asia/Dubai", "ae", "الإمارات"),
+        City("doha", "الدوحة", 25.2854, 51.5310, "Asia/Qatar", "qa", "قطر"),
+        City("kuwait", "الكويت", 29.3759, 47.9774, "Asia/Kuwait", "kw", "الكويت"),
+        City("manama", "المنامة", 26.2235, 50.5876, "Asia/Bahrain", "bh", "البحرين"),
+        City("muscat", "مسقط", 23.5880, 58.3829, "Asia/Muscat", "om", "عُمان"),
+        City("khartoum", "الخرطوم", 15.5007, 32.5599, "Africa/Khartoum", "sd", "السودان"),
+        City("tripoli", "طرابلس", 32.8872, 13.1913, "Africa/Tripoli", "ly", "ليبيا"),
+        City("tunis", "تونس", 36.8065, 10.1815, "Africa/Tunis", "tn", "تونس"),
+        City("algiers", "الجزائر", 36.7538, 3.0588, "Africa/Algiers", "dz", "الجزائر"),
+        City("rabat", "الرباط", 34.0209, -6.8416, "Africa/Casablanca", "ma", "المغرب"),
+        City("nouakchott", "نواكشوط", 18.0735, -15.9582, "Africa/Nouakchott", "mr", "موريتانيا"),
+        City("mogadishu", "مقديشو", 2.0469, 45.3182, "Africa/Mogadishu", "so", "الصومال"),
+        City("djibouti", "جيبوتي", 11.5721, 43.1456, "Africa/Djibouti", "dj", "جيبوتي"),
+        City("moroni", "موروني", -11.7022, 43.2551, "Indian/Comoro", "km", "جزر القمر"),
+        City("istanbul", "إسطنبول", 41.0082, 28.9784, "Europe/Istanbul", "tr", "تركيا"),
+        City("berlin", "برلين", 52.5200, 13.4050, "Europe/Berlin", "de", "ألمانيا"),
     )
 
+    val countries: List<Country> = all
+        .map { Country(it.countryId, it.countryName) }
+        .distinctBy { it.id }
+
     fun byId(id: String): City? = all.firstOrNull { it.id == id }
+
+    fun countryById(id: String): Country? = countries.firstOrNull { it.id == id }
+
+    fun inCountry(countryId: String): List<City> = all.filter { it.countryId == countryId }
 }
 
 internal fun minutesApart(a: String, b: String): Int {
