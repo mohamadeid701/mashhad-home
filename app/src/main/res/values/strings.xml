@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مشهد هوم</string>
-    <string name="trial">نسخة 0.3.0</string>
+    <string name="trial">نسخة 0.3.1</string>
     <string name="apps">التطبيقات</string>
     <string name="settings">إعداد</string>
     <string name="cards">البطاقات</string>

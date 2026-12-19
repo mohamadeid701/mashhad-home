@@ -133,7 +133,11 @@ class HomeActivity : Activity() {
         val appButtons = ArrayList<View>()
         collectTagged(page, TAG_APP, appButtons)
         val downTarget = appButtons.firstOrNull()?.id ?: settings.id
-        cardButtons.forEach { it.nextFocusDownId = downTarget }
+        cardButtons.forEachIndexed { index, button ->
+            button.nextFocusDownId = downTarget
+            if (index > 0) button.nextFocusRightId = cardButtons[index - 1].id
+            if (index + 1 < cardButtons.size) button.nextFocusLeftId = cardButtons[index + 1].id
+        }
         val upFromApps = cardButtons.firstOrNull()?.id ?: settings.id
         appButtons.forEach { it.nextFocusUpId = upFromApps }
         settings.nextFocusDownId = cardButtons.firstOrNull()?.id ?: appButtons.firstOrNull()?.id ?: settings.id
@@ -426,6 +430,7 @@ class HomeActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             isFocusable = true
+            isFocusableInTouchMode = true
             setPadding(dp(14), dp(8), dp(14), dp(8))
             minWidth = dp(112)
             background = plate(false)
