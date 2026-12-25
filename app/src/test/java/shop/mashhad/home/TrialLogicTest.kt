@@ -63,27 +63,90 @@ class TrialLogicTest {
             cityId = "makkah",
             chosenPackage = "com.mashhadmax.tv.lab",
             countryId = "sa",
+            methodId = "mwl",
+            asr = HomeState.HANAFI,
         )
         assertEquals(state, HomeState.decode(state.encode()))
         assertEquals(HomeState(), HomeState.decode(null))
         assertEquals("sa", HomeState.decode("1\n1\nmakkah\n").countryId)
+        // Saved by 0.3.x, before the method could be chosen.
+        val old = HomeState.decode("1\n1\nberlin\n\nde")
+        assertEquals("berlin", old.cityId)
+        assertEquals(PrayerMethod.LEAGUE, old.prayerMethod(Cities.byId("berlin")!!))
     }
 
     @Test
     fun countriesLeadToTheirCities() {
-        assertTrue(Cities.countries.size >= 20)
+        assertTrue(Cities.countries.size > 200)
         assertTrue(Cities.inCountry("sa").map { it.id }.containsAll(listOf("makkah", "riyadh", "jeddah")))
         assertEquals("لبنان", Cities.countryById("lb")?.name)
-        Cities.all.forEach { city ->
-            java.time.ZoneId.of(city.zone)
-            assertEquals(city.countryId, Cities.countryById(city.countryId)?.id)
+        val all = Cities.countries.flatMap { Cities.inCountry(it.id) }
+        assertEquals(all.size, all.map { it.id }.toSet().size)
+        Cities.countries.forEach { assertTrue(it.name, Cities.inCountry(it.id).isNotEmpty()) }
+        all.forEach { java.time.ZoneId.of(it.zone) }
+        assertNull(Cities.byId("nowhere"))
+    }
+
+    @Test
+    fun citiesSavedByOlderVersionsStillExist() {
+        val saved = "makkah madinah riyadh jeddah dammam cairo alexandria damascus aleppo beirut amman jerusalem baghdad sanaa " +
+            "dubai doha kuwait manama muscat khartoum tripoli tunis algiers rabat nouakchott mogadishu djibouti moroni istanbul berlin"
+        saved.split(" ").forEach { assertEquals(it, Cities.byId(it)?.id) }
+    }
+
+    @Test
+    fun deviceClockSuggestsItsCountry() {
+        assertEquals("de", Cities.countryOfZone("Europe/Berlin")?.id)
+        assertEquals("sa", Cities.countryOfZone("Asia/Riyadh")?.id)
+        assertEquals("us", Cities.countryOfZone("America/New_York")?.id)
+        assertNull(Cities.countryOfZone("GMT"))
+    }
+
+    @Test
+    fun methodFollowsTheCountry() {
+        assertEquals(PrayerMethod.MAKKAH, PrayerMethod.ofCountry("sa"))
+        assertEquals(PrayerMethod.EGYPT, PrayerMethod.ofCountry("eg"))
+        assertEquals(PrayerMethod.TURKEY, PrayerMethod.ofCountry("tr"))
+        assertEquals(PrayerMethod.LEAGUE, PrayerMethod.ofCountry("de"))
+        assertTrue(PrayerMethod.hanafiAsr("pk"))
+        assertEquals(PrayerMethod.entries.size, PrayerMethod.entries.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun saudiIshaIsNinetyMinutesAfterMaghribAndTwoHoursInRamadan() {
+        val makkah = Cities.byId("makkah")!!
+        val usual = Prayer.times(makkah, LocalDate.of(2026, 12, 25))
+        assertEquals(90, minutesApart(usual.maghrib, usual.isha))
+        val ramadan = Prayer.times(makkah, LocalDate.of(2026, 3, 1))
+        assertEquals(120, minutesApart(ramadan.maghrib, ramadan.isha))
+    }
+
+    @Test
+    fun berlinSummerKeepsFajrAndIshaApart() {
+        val june = Prayer.times(Cities.byId("berlin")!!, LocalDate.of(2026, 6, 21))
+        assertTrue(june.fajr, june.fajr in "02:00".."03:15")
+        assertTrue(june.isha, june.isha in "23:00".."23:59")
+    }
+
+    @Test
+    fun everyCityHasTimesInOrderAllYear() {
+        fun minutes(t: String) = t.split(":").let { it[0].toInt() * 60 + it[1].toInt() }
+        Cities.countries.flatMap { Cities.inCountry(it.id) }.forEach { city ->
+            for (month in 1..12) {
+                val t = Prayer.times(city, LocalDate.of(2026, month, 21))
+                val order = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha).map { minutes(it) }
+                // Dhuhr and asr may share a minute where the sun barely rises. The rest must be apart.
+                // Going round the clock once from fajr to isha means the six times are in order.
+                val steps = order.zipWithNext { a, b -> (b - a).mod(24 * 60) }
+                assertTrue("${city.id} 2026-$month $t", steps.withIndex().all { (i, gap) -> gap > 0 || i == 2 } && steps.sum() < 24 * 60)
+            }
         }
     }
 
     @Test
     fun makkahTimesStayWithinAMinuteOfTheLeagueReference() {
         val city = Cities.byId("makkah")!!
-        val times = Prayer.times(city, LocalDate.of(2026, 12, 19))
+        val times = Prayer.times(city, LocalDate.of(2026, 12, 19), PrayerMethod.LEAGUE)
         assertTrue(minutesApart(times.fajr, "05:33") <= 1)
         assertTrue(minutesApart(times.sunrise, "06:53") <= 1)
         assertTrue(minutesApart(times.dhuhr, "12:18") <= 1)

@@ -93,7 +93,7 @@ class HomeActivity : Activity() {
     /** Everything the home screen is built from: choices, prayer day, and installed apps. */
     private fun homeKey(): String {
         val state = store.load()
-        val day = Cities.byId(state.cityId)?.let { LocalDate.now(java.time.ZoneId.of(it.zone)) }
+        val day = Cities.byId(state.cityId)?.let { LocalDate.now(it.zoneId()) }
         return listOf(state.encode(), day, installedMax(), AppList.fingerprint(this)).joinToString("\n")
     }
 
@@ -218,7 +218,7 @@ class HomeActivity : Activity() {
             card.addView(textButton(label) { open() }.apply { tag = TAG_CARD_BUTTON })
         } else {
             val place = listOfNotNull(country?.name, city.name).joinToString(" · ")
-            val times = Prayer.times(city, LocalDate.now(java.time.ZoneId.of(city.zone)))
+            val times = Prayer.times(city, LocalDate.now(city.zoneId()), state.prayerMethod(city), state.hanafiAsr(city))
             card.addView(label(place, 15f, GOLD, false))
             card.addView(label(prayerLine(getString(R.string.fajr), times.fajr, getString(R.string.dhuhr), times.dhuhr), 15f, IVORY, false))
             card.addView(label(prayerLine(getString(R.string.asr), times.asr, getString(R.string.maghrib), times.maghrib), 15f, IVORY, false))
@@ -287,11 +287,17 @@ class HomeActivity : Activity() {
     }
 
     private fun openCountries() {
-        val rows = Cities.countries.map { country ->
-            country.name to {
-                val cities = Cities.inCountry(country.id)
-                val only = cities.singleOrNull()
-                store.save(store.load().copy(countryId = country.id, cityId = only?.id.orEmpty()))
+        // The device clock already says roughly where the user is, so that country comes first.
+        val here = Cities.countryOfZone(java.util.TimeZone.getDefault().id)
+        val countries = listOfNotNull(here) + Cities.countries.filter { it.id != here?.id }
+        val rows = countries.map { country ->
+            val title = if (country == here) "${country.name} · ${getString(R.string.by_device_clock)}" else country.name
+            title to {
+                val only = Cities.inCountry(country.id).singleOrNull()
+                val state = store.load()
+                // A method picked for one country is rarely right in another, so go back to automatic.
+                val moved = if (state.countryId == country.id) state else state.copy(methodId = "", asr = "")
+                store.save(moved.copy(countryId = country.id, cityId = only?.id.orEmpty()))
                 closeOverlay()
                 if (only == null) openCities(country.id) else showHome()
             }
@@ -312,7 +318,17 @@ class HomeActivity : Activity() {
 
     private fun openSettings() {
         val state = store.load()
-        val rows = listOf(
+        val city = Cities.byId(state.cityId)
+        val prayer = if (city == null) emptyList() else listOf<Pair<String, () -> Unit>>(
+            "${getString(R.string.method)}: ${state.prayerMethod(city).title}" to { openMethods(city) },
+            "${getString(R.string.asr)}: ${getString(if (state.hanafiAsr(city)) R.string.asr_hanafi else R.string.asr_standard)}" to {
+                val next = if (state.hanafiAsr(city)) HomeState.STANDARD else HomeState.HANAFI
+                store.save(store.load().copy(asr = next))
+                closeOverlay()
+                showHome()
+            },
+        )
+        val rows = listOf<Pair<String, () -> Unit>>(
             (if (state.showMax) getString(R.string.hide_max) else getString(R.string.show_max)) to {
                 store.save(store.load().copy(showMax = !store.load().showMax))
                 closeOverlay()
@@ -327,8 +343,21 @@ class HomeActivity : Activity() {
                 closeOverlay()
                 offerAsHome()
             },
-        )
-        showList(getString(R.string.cards), rows)
+        ) + prayer
+        showList(getString(R.string.settings), rows)
+    }
+
+    private fun openMethods(city: City) {
+        val automatic = "${getString(R.string.method_auto)} · ${PrayerMethod.ofCountry(city.countryId).title}"
+        val choices = listOf(automatic to "") + PrayerMethod.entries.map { it.title to it.id }
+        val rows = choices.map { (title, id) ->
+            title to {
+                store.save(store.load().copy(methodId = id))
+                closeOverlay()
+                showHome()
+            }
+        }
+        showList(getString(R.string.method), rows)
     }
 
     private fun showList(title: String, rows: List<Pair<String, () -> Unit>>) {

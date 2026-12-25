@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مشهد هوم</string>
-    <string name="trial">نسخة 0.3.2</string>
+    <string name="trial">نسخة 0.4.0</string>
     <string name="apps">التطبيقات</string>
     <string name="settings">إعداد</string>
-    <string name="cards">البطاقات</string>
     <string name="open_mashhad">افتح</string>
     <string name="mashhad_missing">غير مثبت</string>
     <string name="download_official">تحميل نسخة الدونلودر</string>
@@ -18,6 +17,11 @@
     <string name="pick_country">اختر الدولة</string>
     <string name="pick_city">اختر المدينة</string>
     <string name="change_place">تغيير المكان</string>
+    <string name="by_device_clock">حسب ساعة الجهاز</string>
+    <string name="method">طريقة حساب الصلاة</string>
+    <string name="method_auto">تلقائي حسب الدولة</string>
+    <string name="asr_standard">الشافعي والمالكي والحنبلي</string>
+    <string name="asr_hanafi">الحنفي</string>
     <string name="fajr">الفجر</string>
     <string name="sunrise">الشروق</string>
     <string name="dhuhr">الظهر</string>

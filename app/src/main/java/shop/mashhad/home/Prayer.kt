@@ -1,7 +1,9 @@
 package shop.mashhad.home
 
+import java.time.DateTimeException
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.chrono.HijrahDate
+import java.time.temporal.ChronoField
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
@@ -14,33 +16,101 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * Prayer times for a chosen city, computed on the device.
- * Muslim World League angles (fajr 18, isha 17) and Shafi asr.
+ * Prayer times for a chosen city, computed on the device with the method of its country.
  * No location permission and no network.
  */
 object Prayer {
     data class Times(val fajr: String, val sunrise: String, val dhuhr: String, val asr: String, val maghrib: String, val isha: String)
 
-    fun times(city: City, date: LocalDate): Times {
-        val zone = ZoneId.of(city.zone)
+    fun times(
+        city: City,
+        date: LocalDate,
+        method: PrayerMethod = PrayerMethod.ofCountry(city.countryId),
+        hanafiAsr: Boolean = PrayerMethod.hanafiAsr(city.countryId),
+    ): Times {
+        val zone = city.zoneId()
         val offsetHours = zone.rules.getOffset(date.atTime(12, 0).atZone(zone).toInstant()).totalSeconds / 3600.0
-        val jd = julian(date.year, date.monthValue, date.dayOfMonth) - city.longitude / 360.0
-        val (decl, eqt) = sun(jd)
-        val transit = 12.0 + offsetHours - city.longitude / 15.0 - eqt
-        val fajr = hourAngle(city.latitude, decl, -18.0)
-        val rise = hourAngle(city.latitude, decl, -0.833)
-        val asrAlt = Math.toDegrees(atan(1.0 / (1.0 + tan(abs(Math.toRadians(city.latitude) - decl)))))
-        val asr = hourAngle(city.latitude, decl, asrAlt)
-        val isha = hourAngle(city.latitude, decl, -17.0)
+        val day = Day(
+            midnight = julian(date.year, date.monthValue, date.dayOfMonth) - offsetHours / 24.0,
+            meanNoon = 12.0 + offsetHours - city.longitude / 15.0,
+            latitude = latitudeWithSunset(city, date, offsetHours),
+        )
+        val sunrise = day.at(-1) { HORIZON }
+        val sunset = day.at(1) { HORIZON }
+        val night = 24.0 - (sunset - sunrise)
+
+        // In a northern summer the sun may never reach the angle, or reach it in the middle of the night.
+        // Fajr and isha then keep to their share of the night: angle / 60 (the angle-based rule).
+        val earliestFajr = sunrise - night * method.fajrAngle / 60.0
+        val fajr = day.at(-1) { -method.fajrAngle }.let { if (it.isNaN() || it < earliestFajr) earliestFajr else it }
+        val isha = if (method.ishaMinutes > 0) {
+            sunset + (method.ishaMinutes + ramadanMinutes(city, method, date)) / 60.0
+        } else {
+            val latestIsha = sunset + night * method.ishaAngle / 60.0
+            day.at(1) { -method.ishaAngle }.let { if (it.isNaN() || it > latestIsha) latestIsha else it }
+        }
+        val maghrib = if (method.maghribAngle > 0) {
+            day.at(1) { -method.maghribAngle }.let { if (it.isNaN()) sunset else it }
+        } else {
+            sunset
+        }
+        val shadow = if (hanafiAsr) 2.0 else 1.0
+        val dhuhr = day.noon()
+        // Where the noon sun only grazes the horizon, asr begins the moment dhuhr does.
+        val asr = day.at(1) { decl -> Math.toDegrees(atan(1.0 / (shadow + tan(abs(Math.toRadians(day.latitude) - decl))))) }
+            .coerceAtLeast(dhuhr + method.dhuhrShift / 60.0)
+
         return Times(
-            fajr = clock(transit - fajr),
-            sunrise = clock(transit - rise),
-            dhuhr = clock(transit),
-            asr = clock(transit + asr),
-            maghrib = clock(transit + rise),
-            isha = clock(transit + isha),
+            fajr = clock(fajr),
+            sunrise = clock(sunrise, method.sunriseShift),
+            dhuhr = clock(dhuhr, method.dhuhrShift),
+            asr = clock(asr, method.asrShift),
+            maghrib = clock(maghrib, method.maghribShift),
+            isha = clock(isha),
         )
     }
+
+    /** Umm al-Qura moves isha to two hours after maghrib in Ramadan, inside Saudi Arabia. */
+    private fun ramadanMinutes(city: City, method: PrayerMethod, date: LocalDate): Int {
+        if (method != PrayerMethod.MAKKAH || city.countryId != "sa") return 0
+        return try {
+            if (HijrahDate.from(date).get(ChronoField.MONTH_OF_YEAR) == 9) 30 else 0
+        } catch (_: DateTimeException) {
+            0
+        }
+    }
+
+    /** Near the poles the sun may not rise or set at all. Use the nearest latitude where it does. */
+    private fun latitudeWithSunset(city: City, date: LocalDate, offsetHours: Double): Double {
+        var latitude = city.latitude
+        while (abs(latitude) > 60.0) {
+            val day = Day(julian(date.year, date.monthValue, date.dayOfMonth) - offsetHours / 24.0, 12.0 + offsetHours - city.longitude / 15.0, latitude)
+            if (!day.at(-1) { HORIZON }.isNaN() && !day.at(1) { HORIZON }.isNaN()) break
+            latitude -= if (latitude > 0) 0.5 else -0.5
+        }
+        return latitude
+    }
+
+    /** One local day at one latitude. Times are hours after local midnight. */
+    private class Day(val midnight: Double, val meanNoon: Double, val latitude: Double) {
+        fun noon(): Double = meanNoon - sun(midnight + meanNoon / 24.0).second
+
+        /**
+         * When the sun stands at an altitude, before noon ([side] -1) or after it (1). NaN if it never does.
+         * The sun moves during the day, so its position is taken again at the time just found.
+         */
+        inline fun at(side: Int, altitude: (Double) -> Double): Double {
+            var time = meanNoon + side * 6.0
+            repeat(4) {
+                val (decl, eqt) = sun(midnight + time / 24.0)
+                time = meanNoon - eqt + side * hourAngle(latitude, decl, altitude(decl))
+                if (time.isNaN()) return time
+            }
+            return time
+        }
+    }
+
+    private const val HORIZON = -0.833
 
     private fun julian(y0: Int, m0: Int, d: Int): Double {
         var y = y0
@@ -54,6 +124,7 @@ object Prayer {
         return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + d + b - 1524.5
     }
 
+    /** Declination in radians and the equation of time in hours. */
     private fun sun(jd: Double): Pair<Double, Double> {
         val day = jd - 2451545.0
         val g = Math.toRadians((357.529 + 0.98560028 * day) % 360.0)
@@ -72,78 +143,13 @@ object Prayer {
     private fun hourAngle(latitude: Double, decl: Double, altitude: Double): Double {
         val lat = Math.toRadians(latitude)
         val cosH = (sin(Math.toRadians(altitude)) - sin(lat) * sin(decl)) / (cos(lat) * cos(decl))
-        return Math.toDegrees(acos(cosH.coerceIn(-1.0, 1.0))) / 15.0
+        return Math.toDegrees(acos(cosH)) / 15.0
     }
 
-    private fun clock(hours: Double): String {
-        var h = hours % 24.0
-        if (h < 0) h += 24.0
-        var hh = h.toInt()
-        var mm = round((h - hh) * 60.0).toInt()
-        if (mm == 60) {
-            hh += 1
-            mm = 0
-        }
-        hh %= 24
-        return "%02d:%02d".format(hh, mm)
+    private fun clock(hours: Double, shiftMinutes: Int = 0): String {
+        val minutes = (round(hours * 60.0).toInt() + shiftMinutes).mod(24 * 60)
+        return "%02d:%02d".format(minutes / 60, minutes % 60)
     }
-}
-
-data class City(
-    val id: String,
-    val name: String,
-    val latitude: Double,
-    val longitude: Double,
-    val zone: String,
-    val countryId: String,
-    val countryName: String,
-)
-
-data class Country(val id: String, val name: String)
-
-object Cities {
-    val all = listOf(
-        City("makkah", "مكة", 21.4225, 39.8262, "Asia/Riyadh", "sa", "السعودية"),
-        City("madinah", "المدينة", 24.4672, 39.6112, "Asia/Riyadh", "sa", "السعودية"),
-        City("riyadh", "الرياض", 24.7136, 46.6753, "Asia/Riyadh", "sa", "السعودية"),
-        City("jeddah", "جدة", 21.5433, 39.1728, "Asia/Riyadh", "sa", "السعودية"),
-        City("dammam", "الدمام", 26.4207, 50.0888, "Asia/Riyadh", "sa", "السعودية"),
-        City("cairo", "القاهرة", 30.0444, 31.2357, "Africa/Cairo", "eg", "مصر"),
-        City("alexandria", "الإسكندرية", 31.2001, 29.9187, "Africa/Cairo", "eg", "مصر"),
-        City("damascus", "دمشق", 33.5138, 36.2765, "Asia/Damascus", "sy", "سوريا"),
-        City("aleppo", "حلب", 36.2021, 37.1343, "Asia/Damascus", "sy", "سوريا"),
-        City("beirut", "بيروت", 33.8938, 35.5018, "Asia/Beirut", "lb", "لبنان"),
-        City("amman", "عمّان", 31.9454, 35.9284, "Asia/Amman", "jo", "الأردن"),
-        City("jerusalem", "القدس", 31.7683, 35.2137, "Asia/Jerusalem", "ps", "فلسطين"),
-        City("baghdad", "بغداد", 33.3152, 44.3661, "Asia/Baghdad", "iq", "العراق"),
-        City("sanaa", "صنعاء", 15.3694, 44.1910, "Asia/Aden", "ye", "اليمن"),
-        City("dubai", "دبي", 25.2048, 55.2708, "Asia/Dubai", "ae", "الإمارات"),
-        City("doha", "الدوحة", 25.2854, 51.5310, "Asia/Qatar", "qa", "قطر"),
-        City("kuwait", "الكويت", 29.3759, 47.9774, "Asia/Kuwait", "kw", "الكويت"),
-        City("manama", "المنامة", 26.2235, 50.5876, "Asia/Bahrain", "bh", "البحرين"),
-        City("muscat", "مسقط", 23.5880, 58.3829, "Asia/Muscat", "om", "عُمان"),
-        City("khartoum", "الخرطوم", 15.5007, 32.5599, "Africa/Khartoum", "sd", "السودان"),
-        City("tripoli", "طرابلس", 32.8872, 13.1913, "Africa/Tripoli", "ly", "ليبيا"),
-        City("tunis", "تونس", 36.8065, 10.1815, "Africa/Tunis", "tn", "تونس"),
-        City("algiers", "الجزائر", 36.7538, 3.0588, "Africa/Algiers", "dz", "الجزائر"),
-        City("rabat", "الرباط", 34.0209, -6.8416, "Africa/Casablanca", "ma", "المغرب"),
-        City("nouakchott", "نواكشوط", 18.0735, -15.9582, "Africa/Nouakchott", "mr", "موريتانيا"),
-        City("mogadishu", "مقديشو", 2.0469, 45.3182, "Africa/Mogadishu", "so", "الصومال"),
-        City("djibouti", "جيبوتي", 11.5721, 43.1456, "Africa/Djibouti", "dj", "جيبوتي"),
-        City("moroni", "موروني", -11.7022, 43.2551, "Indian/Comoro", "km", "جزر القمر"),
-        City("istanbul", "إسطنبول", 41.0082, 28.9784, "Europe/Istanbul", "tr", "تركيا"),
-        City("berlin", "برلين", 52.5200, 13.4050, "Europe/Berlin", "de", "ألمانيا"),
-    )
-
-    val countries: List<Country> = all
-        .map { Country(it.countryId, it.countryName) }
-        .distinctBy { it.id }
-
-    fun byId(id: String): City? = all.firstOrNull { it.id == id }
-
-    fun countryById(id: String): Country? = countries.firstOrNull { it.id == id }
-
-    fun inCountry(countryId: String): List<City> = all.filter { it.countryId == countryId }
 }
 
 internal fun minutesApart(a: String, b: String): Int {
