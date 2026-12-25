@@ -36,6 +36,8 @@ class HomeActivity : Activity() {
     private var clockView: TextView? = null
     private var dateView: TextView? = null
     private var overlay: View? = null
+    private var shownKey: String? = null
+    private val appTiles = LinkedHashMap<String, View>()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -56,9 +58,8 @@ class HomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (overlay == null) showHome()
-        handler.removeCallbacks(tick)
-        tick.run()
+        if (overlay == null) refreshHome()
+        startClock()
     }
 
     override fun onPause() {
@@ -66,22 +67,49 @@ class HomeActivity : Activity() {
         super.onPause()
     }
 
+    /** One timer only: rebuilding the screen must not leave a second one running. */
+    private fun startClock() {
+        handler.removeCallbacks(tick)
+        tick.run()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val back = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
         if (back) {
-            if (event.action == KeyEvent.ACTION_UP && overlay != null) closeOverlay()
+            if (event.action == KeyEvent.ACTION_UP && overlay != null) {
+                closeOverlay()
+                refreshHome()
+            }
             return true
         }
         return super.dispatchKeyEvent(event)
     }
 
+    /** Rebuilds only when something changed, so returning from an app keeps the remote where it was. */
+    private fun refreshHome() {
+        if (homeKey() != shownKey) showHome()
+    }
+
+    /** Everything the home screen is built from: choices, prayer day, and installed apps. */
+    private fun homeKey(): String {
+        val state = store.load()
+        val day = Cities.byId(state.cityId)?.let { LocalDate.now(java.time.ZoneId.of(it.zone)) }
+        return listOf(state.encode(), day, installedMax(), AppList.fingerprint(this)).joinToString("\n")
+    }
+
     private fun showHome() {
         overlay = null
+        shownKey = homeKey()
+        val focused = root.findFocus()
+        val focusedApp = appTiles.entries.firstOrNull { it.value === focused }?.key
+        appTiles.clear()
         root.removeAllViews()
         val state = store.load()
         val page = column().apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            // Let the gold focus frame grow past its own box instead of being cut.
             clipChildren = false
+            clipToPadding = false
             setPadding(dp(36), dp(18), dp(36), dp(8))
         }
         root.addView(page, match())
@@ -142,7 +170,9 @@ class HomeActivity : Activity() {
         appButtons.forEach { it.nextFocusUpId = upFromApps }
         settings.nextFocusDownId = cardButtons.firstOrNull()?.id ?: appButtons.firstOrNull()?.id ?: settings.id
         (cardButtons.firstOrNull() ?: settings).requestFocus()
-        tick.run()
+        // Wait for layout: the row can only scroll to the tile once its width is known.
+        appTiles[focusedApp]?.let { tile -> tile.post { tile.requestFocus() } }
+        startClock()
     }
 
     private fun maxCard(state: HomeState, installed: List<InstalledMax>): View {
@@ -205,16 +235,18 @@ class HomeActivity : Activity() {
         if (apps.isEmpty()) return label(getString(R.string.no_apps), 16f, MUTED, false)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
         apps.forEach { app ->
             val tile = appTile(app, upId)
+            appTiles[app.packageName] = tile
             row.addView(tile, LinearLayout.LayoutParams(dp(156), dp(116)).apply { marginEnd = dp(12) })
         }
         return HorizontalScrollView(this).apply {
             isFocusable = false
             isHorizontalScrollBarEnabled = false
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            clipChildren = false
             addView(row)
         }
     }
@@ -231,7 +263,7 @@ class HomeActivity : Activity() {
             clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             setOnFocusChangeListener { view, focused -> paint(view, focused) }
-            setOnClickListener { startActivity(app.intent) }
+            setOnClickListener { launchApp(app) }
         }
         tile.addView(ImageView(this).apply {
             setImageDrawable(app.icon)
@@ -304,12 +336,18 @@ class HomeActivity : Activity() {
         val panel = column().apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setBackgroundColor(NAVY)
-            setPadding(dp(80), dp(28), dp(80), dp(24))
+            setPadding(dp(60), dp(28), dp(60), dp(24))
         }
-        panel.addView(label(title, 28f, GOLD, true))
-        panel.addView(label(getString(R.string.back_hint), 14f, MUTED, false))
+        val heading = column().apply { setPadding(dp(20), 0, dp(20), 0) }
+        heading.addView(label(title, 28f, GOLD, true))
+        heading.addView(label(getString(R.string.back_hint), 14f, MUTED, false))
+        panel.addView(heading)
         panel.addView(gap(12))
-        val list = column()
+        // Room for the focus frame: a wide button grows about 16dp on each side.
+        val list = column().apply {
+            clipToPadding = false
+            setPadding(dp(20), dp(6), dp(20), dp(6))
+        }
         var first: View? = null
         rows.forEach { (titleText, action) ->
             val button = textButton(titleText, action)
@@ -385,6 +423,22 @@ class HomeActivity : Activity() {
         }.start()
     }
 
+    /** The app may have been removed or disabled since the row was built. */
+    private fun launchApp(app: Launchable) {
+        try {
+            startActivity(app.intent)
+        } catch (_: ActivityNotFoundException) {
+            openFailed()
+        } catch (_: SecurityException) {
+            openFailed()
+        }
+    }
+
+    private fun openFailed() {
+        Toast.makeText(this, getString(R.string.open_failed), Toast.LENGTH_SHORT).show()
+        refreshHome()
+    }
+
     private fun launchMax(packageName: String) {
         val explicit = Intent().setClassName(packageName, MaxCatalog.ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -417,6 +471,8 @@ class HomeActivity : Activity() {
         setPadding(dp(14), dp(10), dp(14), dp(10))
         background = plate(false)
         isFocusable = false
+        clipChildren = false
+        clipToPadding = false
         clipToOutline = true
         outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
     }
@@ -443,7 +499,9 @@ class HomeActivity : Activity() {
         view.background = plate(focused)
         view.scaleX = if (focused) 1.06f else 1f
         view.scaleY = if (focused) 1.06f else 1f
-        if (focused) view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), false)
+        // Ask for a little extra so the enlarged frame is not flush with the screen edge.
+        val extra = dp(6)
+        if (focused) view.requestRectangleOnScreen(android.graphics.Rect(-extra, -extra, view.width + extra, view.height + extra), false)
     }
 
     private fun plate(focused: Boolean): GradientDrawable {

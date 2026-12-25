@@ -16,10 +16,7 @@ data class Launchable(
 object AppList {
     fun load(context: Context): List<Launchable> {
         val pm = context.packageManager
-        val chosen = LinkedHashMap<String, Pair<ResolveInfo, String>>()
-        collect(pm, Intent.CATEGORY_LEANBACK_LAUNCHER, chosen)
-        collect(pm, Intent.CATEGORY_LAUNCHER, chosen)
-        return chosen.map { (pkg, pair) ->
+        return find(pm).map { (pkg, pair) ->
             val (info, category) = pair
             val activity = info.activityInfo
             Launchable(
@@ -32,6 +29,23 @@ object AppList {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }.sortedBy { it.label.lowercase() }
+    }
+
+    /**
+     * Changes when an app is installed, removed, or updated (an update moves its APK path).
+     * It loads no icons, so it is cheap enough to check on every return to the home screen.
+     */
+    fun fingerprint(context: Context): String =
+        find(context.packageManager)
+            .map { (pkg, pair) -> "$pkg/${pair.first.activityInfo.name}@${pair.first.activityInfo.applicationInfo?.sourceDir}" }
+            .sorted()
+            .joinToString("|")
+
+    private fun find(pm: PackageManager): Map<String, Pair<ResolveInfo, String>> {
+        val chosen = LinkedHashMap<String, Pair<ResolveInfo, String>>()
+        collect(pm, Intent.CATEGORY_LEANBACK_LAUNCHER, chosen)
+        collect(pm, Intent.CATEGORY_LAUNCHER, chosen)
+        return chosen
     }
 
     private fun collect(

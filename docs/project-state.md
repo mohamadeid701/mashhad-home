@@ -13,6 +13,13 @@
 - Downloader edition `com.mashhadmax.tv` is preferred when it is installed and the user has not chosen another installed edition.
 - The download button opens only an `https://mashhadmax.com/...apk` link. Max is not bundled.
 
+## 0.3.2 (2026-12-25, branch `trial/0.4.0`, on top of `trial/0.3.0`)
+- Opening an app that was removed or disabled shows a message and refreshes the row. It used to crash the launcher.
+- The home screen is rebuilt only when apps, choices, or the prayer day changed. Returning from an app keeps the focus and does not reload icons.
+- App row is RTL. Focus frames are no longer clipped on tiles, card buttons, or lists.
+- Icon and TV banner are the words "مشهد هوم" (outlines of Cairo Bold, SIL Open Font License), following the wordmark-only rule.
+- Gradle wrapper 8.11.1 is committed, which `docs/release-signing.md` on PR 1 needs.
+
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.
 ## Later
