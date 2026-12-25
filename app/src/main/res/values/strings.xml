@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مشهد هوم</string>
-    <string name="trial">نسخة 0.4.0</string>
+    <string name="version_label">نسخة %1$s</string>
     <string name="apps">التطبيقات</string>
     <string name="settings">إعداد</string>
     <string name="open_mashhad">افتح</string>
@@ -22,6 +22,10 @@
     <string name="method_auto">تلقائي حسب الدولة</string>
     <string name="asr_standard">الشافعي والمالكي والحنبلي</string>
     <string name="asr_hanafi">الحنفي</string>
+    <string name="next_in_hours">%1$s بعد %2$s</string>
+    <string name="next_in_minutes">%1$s بعد %2$d دقيقة</string>
+    <string name="next_now">حان وقت %1$s</string>
+    <string name="max_title">مشهد ماكس</string>
     <string name="fajr">الفجر</string>
     <string name="sunrise">الشروق</string>
     <string name="dhuhr">الظهر</string>

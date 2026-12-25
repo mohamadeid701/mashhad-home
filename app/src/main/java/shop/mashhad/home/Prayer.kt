@@ -4,6 +4,7 @@ import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
@@ -148,7 +149,27 @@ object Prayer {
 
     private fun clock(hours: Double, shiftMinutes: Int = 0): String {
         val minutes = (round(hours * 60.0).toInt() + shiftMinutes).mod(24 * 60)
-        return "%02d:%02d".format(minutes / 60, minutes % 60)
+        // Western digits on every box, whatever its language, so the card matches the clock.
+        return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
+    }
+
+    /** One of the five prayers and how many minutes remain until it. */
+    data class Next(val index: Int, val minutes: Int)
+
+    /**
+     * The prayer that comes next after [nowMinutes] (minutes since local midnight).
+     * [prayers] are "HH:mm" in order: fajr, dhuhr, asr, maghrib, isha. After isha the next is fajr.
+     * A prayer whose minute is now still counts as the current one, so it is not skipped.
+     */
+    fun next(prayers: List<String>, nowMinutes: Int): Next {
+        var best = Next(0, Int.MAX_VALUE)
+        prayers.forEachIndexed { index, value ->
+            val parts = value.split(":")
+            val at = parts[0].toInt() * 60 + parts[1].toInt()
+            val wait = (at - nowMinutes).mod(24 * 60)
+            if (wait < best.minutes) best = Next(index, wait)
+        }
+        return best
     }
 }
 

@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-25
-**Version**: 0.4.0 on branch `trial/0.4.0`
+**Version**: 0.4.1 on branch `trial/0.4.1` (0.4.0 stays on `trial/0.4.0`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -25,6 +25,15 @@
 - The method and the asr school can be changed in settings. Both reset to automatic when the country changes.
 - Northern summers use the angle-based share of the night. 0.3.1 showed fajr and isha at the same minute in Berlin.
 - Defaults for Syria, Lebanon, Iraq, Palestine, Oman, Yemen, and Bahrain still need a check against an official timetable. Details in TRIAL-0.4.0.md.
+
+## 0.4.1 (2026-12-25, branch `trial/0.4.1`)
+- Look taken from the Mashhad app: cinema backdrop, Cairo, glass panels, gold focus. Colours and shapes live in `Look.kt`.
+- The approved Mashhad logo is shown on the Max card only, from its file. The launcher name stays text.
+- Prayer card is a six-cell table that marks the next prayer and counts down to it. It updates with the clock, so it follows midnight without a rebuild.
+- Western digits everywhere (clock, date, prayer times), also on a box set to Arabic.
+- An open list blocks the remote from the screen behind it, and Back returns to the button that opened it.
+- Apps with a TV banner show it in their tile. Not yet seen with a real app.
+- Open question for the owner: the package id still contains `.shop`.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

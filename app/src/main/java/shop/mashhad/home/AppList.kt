@@ -10,6 +10,8 @@ data class Launchable(
     val packageName: String,
     val label: String,
     val icon: Drawable,
+    /** The wide TV picture of an app, when it ships one. */
+    val banner: Drawable?,
     val intent: Intent,
 )
 
@@ -23,6 +25,7 @@ object AppList {
                 packageName = pkg,
                 label = info.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg },
                 icon = info.loadIcon(pm),
+                banner = activity.loadBanner(pm),
                 intent = Intent(Intent.ACTION_MAIN)
                     .addCategory(category)
                     .setClassName(activity.packageName, activity.name)

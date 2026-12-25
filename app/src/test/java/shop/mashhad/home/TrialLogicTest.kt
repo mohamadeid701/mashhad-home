@@ -154,4 +154,38 @@ class TrialLogicTest {
         assertTrue(minutesApart(times.maghrib, "17:43") <= 1)
         assertTrue(minutesApart(times.isha, "18:58") <= 1)
     }
+
+    @Test
+    fun nextPrayerIsTheFirstOneStillAhead() {
+        val day = listOf("06:23", "12:26", "14:11", "16:27", "18:21")
+        assertEquals(Prayer.Next(1, 263), Prayer.next(day, 8 * 60 + 3))
+        assertEquals(Prayer.Next(2, 1), Prayer.next(day, 14 * 60 + 10))
+        // The minute a prayer begins it is still the one shown.
+        assertEquals(Prayer.Next(2, 0), Prayer.next(day, 14 * 60 + 11))
+    }
+
+    @Test
+    fun afterIshaTheNextPrayerIsFajr() {
+        val day = listOf("06:23", "12:26", "14:11", "16:27", "18:21")
+        assertEquals(Prayer.Next(0, 6 * 60 + 23 + 60), Prayer.next(day, 23 * 60))
+    }
+
+    @Test
+    fun nextPrayerWorksWhenIshaFallsAfterMidnight() {
+        val summer = listOf("02:40", "13:10", "17:30", "21:35", "00:25")
+        assertEquals(Prayer.Next(4, 55), Prayer.next(summer, 23 * 60 + 30))
+        assertEquals(Prayer.Next(0, 130), Prayer.next(summer, 30))
+    }
+
+    @Test
+    fun prayerTimesUseWesternDigitsOnAnArabicBox() {
+        val saved = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale("ar", "SA"))
+        try {
+            val times = Prayer.times(Cities.byId("makkah")!!, LocalDate.of(2026, 12, 25))
+            assertTrue(times.fajr, Regex("[0-9]{2}:[0-9]{2}").matches(times.fajr))
+        } finally {
+            java.util.Locale.setDefault(saved)
+        }
+    }
 }
