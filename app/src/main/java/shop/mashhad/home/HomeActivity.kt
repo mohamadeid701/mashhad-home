@@ -162,16 +162,18 @@ class HomeActivity : Activity() {
         val installed = installedMax()
         val cardViews = ArrayList<View>()
         if (MAX_CARD && state.showMax) cardViews += maxCard(state, installed)
-        // Alone on the screen, the prayer card takes the whole width and larger digits.
+        // Alone on the screen, the prayer card keeps to the left half, and the right half shows the background.
         val prayerAlone = state.showPrayer && cardViews.isEmpty()
-        if (state.showPrayer) cardViews += prayerCard(state, prayerAlone)
+        if (state.showPrayer) cardViews += prayerCard(state)
         if (cardViews.isNotEmpty()) {
             val cards = row().apply {
                 clipChildren = false
                 clipToPadding = false
             }
+            // The row runs from the right, so an empty first half pushes the card to the left.
+            if (prayerAlone) cards.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
             cardViews.forEachIndexed { index, card ->
-                cards.addView(card, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (index > 0) marginStart = dp(14) })
+                cards.addView(card, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (index > 0 || prayerAlone) marginStart = dp(14) })
             }
             // A single card keeps its size instead of stretching across the whole screen.
             if (cardViews.size == 1 && !prayerAlone) cards.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = dp(14) })
@@ -214,6 +216,7 @@ class HomeActivity : Activity() {
     /**
      * Every other app, with Mashhad among them as one ordinary app called «مشهد».
      * Several editions can be installed on a test box, and only one of them is shown.
+     * An older app with the very same name is left out too, so the row never says «مشهد» twice.
      */
     private fun appsForRow(state: HomeState, installed: List<InstalledMax>): List<Launchable> {
         val mashhad = if (MAX_CARD && state.showMax) null else MaxCatalog.forRow(installed.map { it.packageName }, state.chosenPackage)
@@ -224,7 +227,7 @@ class HomeActivity : Activity() {
                 in MaxCatalog.packages -> null
                 else -> app
             }
-        }
+        }.filterNot { mashhad != null && it.packageName != mashhad && it.label.trim() == getString(R.string.mashhad_app) }
     }
 
     private fun maxCard(state: HomeState, installed: List<InstalledMax>): View {
@@ -264,7 +267,7 @@ class HomeActivity : Activity() {
         return card
     }
 
-    private fun prayerCard(state: HomeState, wide: Boolean): View {
+    private fun prayerCard(state: HomeState): View {
         val city = Cities.byId(state.cityId)
         val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
         val card = card(column())
@@ -292,22 +295,22 @@ class HomeActivity : Activity() {
         val table = row()
         names.forEach { name ->
             val cell = column().apply { gravity = Gravity.CENTER }
-            val nameView = label(getString(name), if (wide) 16f else 13f, Look.MUTED, false)
-            val timeView = label("--:--", if (wide) 27f else 19f, Look.IVORY, true)
+            val nameView = label(getString(name), 13f, Look.MUTED, false)
+            val timeView = label("--:--", 19f, Look.IVORY, true)
             cell.addView(nameView)
             cell.addView(timeView)
             cells += cell
             nameViews += nameView
             timeViews += timeView
-            table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(if (wide) 10 else 4) })
+            table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(4) })
         }
         card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(if (wide) 80 else 62)))
+        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(62)))
         card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
         val bottom = row().apply { gravity = Gravity.CENTER_VERTICAL }
         bottom.addView(textButton(getString(R.string.change_place)) { openCountries() }.apply { tag = TAG_CARD_BUTTON })
-        val next = label("", if (wide) 18f else 14f, Look.GOLD, true).apply { gravity = Gravity.END }
+        val next = label("", 14f, Look.GOLD, true).apply { gravity = Gravity.END }
         bottom.addView(next, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(10) })
         card.addView(bottom)
 
