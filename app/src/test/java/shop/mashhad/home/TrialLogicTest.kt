@@ -188,4 +188,13 @@ class TrialLogicTest {
             java.util.Locale.setDefault(saved)
         }
     }
+
+    @Test
+    fun theAppRowShowsOneMashhadOnly() {
+        val playAndLab = listOf("com.mashhadmax.tv.lab", "com.mashhadmax.tv.play")
+        assertEquals("com.mashhadmax.tv.play", MaxCatalog.forRow(playAndLab, ""))
+        assertEquals("com.mashhadmax.tv.lab", MaxCatalog.forRow(playAndLab, "com.mashhadmax.tv.lab"))
+        assertEquals(MaxCatalog.DOWNLOADER, MaxCatalog.forRow(playAndLab + MaxCatalog.DOWNLOADER, "com.mashhadmax.tv.missing"))
+        assertEquals(null, MaxCatalog.forRow(emptyList(), "com.mashhadmax.tv"))
+    }
 }

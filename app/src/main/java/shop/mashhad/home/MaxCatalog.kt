@@ -40,6 +40,12 @@ object MaxCatalog {
         }
     }
 
+    /** The one edition the app row shows: the saved one, else the first installed in catalog order. */
+    fun forRow(installed: List<String>, savedPackage: String): String? {
+        val present = editions.map { it.packageName }.filter { it in installed }
+        return if (savedPackage in present) savedPackage else present.firstOrNull()
+    }
+
     fun officialApkUrl(json: String): String? {
         val match = URL.find(json)?.groupValues?.get(1) ?: return null
         if (!match.startsWith("https://mashhadmax.com/")) return null

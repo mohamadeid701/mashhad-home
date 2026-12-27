@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
-**Date**: 2026-12-25
-**Version**: 0.4.1 on branch `trial/0.4.1` (0.4.0 stays on `trial/0.4.0`)
+**Date**: 2026-12-27
+**Version**: 0.4.2 on branch `trial/0.4.2` (0.4.1 stays on `trial/0.4.1`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -34,6 +34,11 @@
 - An open list blocks the remote from the screen behind it, and Back returns to the button that opened it.
 - Apps with a TV banner show it in their tile. Not yet seen with a real app.
 - Open question for the owner: the package id still contains `.shop`.
+
+## 0.4.2 (2026-12-27, branch `trial/0.4.2`)
+- The Max card and its settings row are hidden for now, not removed (`MAX_CARD` in `HomeActivity.kt`). Mashhad is one ordinary tile named «مشهد» in the app row.
+- The prayer card alone takes the full width, with larger digits. The clock follows the chosen city.
+- New debug key for trial builds: 0.4.1 has to be uninstalled once. Details in TRIAL-0.4.2.md.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

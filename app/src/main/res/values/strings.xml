@@ -25,6 +25,7 @@
     <string name="next_in_hours">%1$s بعد %2$s</string>
     <string name="next_in_minutes">%1$s بعد %2$d دقيقة</string>
     <string name="next_now">حان وقت %1$s</string>
+    <string name="mashhad_app">مشهد</string>
     <string name="max_title">مشهد ماكس</string>
     <string name="fajr">الفجر</string>
     <string name="sunrise">الشروق</string>

@@ -51,6 +51,10 @@ class HomeActivity : Activity() {
     private val tick = object : Runnable {
         override fun run() {
             val now = Date()
+            // The clock and the prayer times always speak of the same city.
+            val zone = prayerBoard?.let { java.util.TimeZone.getTimeZone(it.city.zoneId()) } ?: java.util.TimeZone.getDefault()
+            clockFormat.timeZone = zone
+            dateFormat.timeZone = zone
             clockView?.text = clockFormat.format(now)
             dateView?.text = dateFormat.format(now)
             prayerBoard?.let { showPrayerTimes(it) }
@@ -157,8 +161,10 @@ class HomeActivity : Activity() {
 
         val installed = installedMax()
         val cardViews = ArrayList<View>()
-        if (state.showMax) cardViews += maxCard(state, installed)
-        if (state.showPrayer) cardViews += prayerCard(state)
+        if (MAX_CARD && state.showMax) cardViews += maxCard(state, installed)
+        // Alone on the screen, the prayer card takes the whole width and larger digits.
+        val prayerAlone = state.showPrayer && cardViews.isEmpty()
+        if (state.showPrayer) cardViews += prayerCard(state, prayerAlone)
         if (cardViews.isNotEmpty()) {
             val cards = row().apply {
                 clipChildren = false
@@ -168,12 +174,12 @@ class HomeActivity : Activity() {
                 cards.addView(card, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (index > 0) marginStart = dp(14) })
             }
             // A single card keeps its size instead of stretching across the whole screen.
-            if (cardViews.size == 1) cards.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = dp(14) })
+            if (cardViews.size == 1 && !prayerAlone) cards.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = dp(14) })
             page.addView(gap(14))
             page.addView(cards, LinearLayout.LayoutParams(MATCH, dp(190)))
         }
 
-        val apps = AppList.load(this).filter { it.packageName != packageName && it.packageName !in MaxCatalog.packages }
+        val apps = appsForRow(state, installed)
         page.addView(gap(14))
         page.addView(heading(getString(R.string.apps), 17f))
         page.addView(gap(4))
@@ -203,6 +209,22 @@ class HomeActivity : Activity() {
         // Wait for layout: the row can only scroll to the tile once its width is known.
         appTiles[focusedApp]?.let { tile -> tile.post { tile.requestFocus() } }
         startClock()
+    }
+
+    /**
+     * Every other app, with Mashhad among them as one ordinary app called «مشهد».
+     * Several editions can be installed on a test box, and only one of them is shown.
+     */
+    private fun appsForRow(state: HomeState, installed: List<InstalledMax>): List<Launchable> {
+        val mashhad = if (MAX_CARD && state.showMax) null else MaxCatalog.forRow(installed.map { it.packageName }, state.chosenPackage)
+        return AppList.load(this).mapNotNull { app ->
+            when (app.packageName) {
+                packageName -> null
+                mashhad -> app.copy(label = getString(R.string.mashhad_app))
+                in MaxCatalog.packages -> null
+                else -> app
+            }
+        }
     }
 
     private fun maxCard(state: HomeState, installed: List<InstalledMax>): View {
@@ -242,7 +264,7 @@ class HomeActivity : Activity() {
         return card
     }
 
-    private fun prayerCard(state: HomeState): View {
+    private fun prayerCard(state: HomeState, wide: Boolean): View {
         val city = Cities.byId(state.cityId)
         val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
         val card = card(column())
@@ -270,22 +292,22 @@ class HomeActivity : Activity() {
         val table = row()
         names.forEach { name ->
             val cell = column().apply { gravity = Gravity.CENTER }
-            val nameView = label(getString(name), 13f, Look.MUTED, false)
-            val timeView = label("--:--", 19f, Look.IVORY, true)
+            val nameView = label(getString(name), if (wide) 16f else 13f, Look.MUTED, false)
+            val timeView = label("--:--", if (wide) 27f else 19f, Look.IVORY, true)
             cell.addView(nameView)
             cell.addView(timeView)
             cells += cell
             nameViews += nameView
             timeViews += timeView
-            table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(4) })
+            table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(if (wide) 10 else 4) })
         }
         card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(62)))
+        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(if (wide) 80 else 62)))
         card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
         val bottom = row().apply { gravity = Gravity.CENTER_VERTICAL }
         bottom.addView(textButton(getString(R.string.change_place)) { openCountries() }.apply { tag = TAG_CARD_BUTTON })
-        val next = label("", 14f, Look.GOLD, true).apply { gravity = Gravity.END }
+        val next = label("", if (wide) 18f else 14f, Look.GOLD, true).apply { gravity = Gravity.END }
         bottom.addView(next, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(10) })
         card.addView(bottom)
 
@@ -429,12 +451,14 @@ class HomeActivity : Activity() {
                 showHome()
             },
         )
-        val rows = listOf<Pair<String, () -> Unit>>(
+        val maxRow = if (!MAX_CARD) emptyList() else listOf<Pair<String, () -> Unit>>(
             (if (state.showMax) getString(R.string.hide_max) else getString(R.string.show_max)) to {
                 store.save(store.load().copy(showMax = !store.load().showMax))
                 closeOverlay()
                 showHome()
             },
+        )
+        val rows = maxRow + listOf<Pair<String, () -> Unit>>(
             (if (state.showPrayer) getString(R.string.hide_prayer) else getString(R.string.show_prayer)) to {
                 store.save(store.load().copy(showPrayer = !store.load().showPrayer))
                 closeOverlay()
@@ -751,6 +775,8 @@ class HomeActivity : Activity() {
     )
 
     companion object {
+        /** The Mashhad card is hidden for now, not removed (owner, 2026-12-27). True brings it back, with its settings row. */
+        private const val MAX_CARD = false
         const val TAG_CARD_BUTTON = "card-button"
         const val TAG_APP = "app-tile"
         const val TAG_SETTINGS = "settings"
