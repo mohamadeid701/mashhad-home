@@ -219,7 +219,7 @@ class HomeActivity : Activity() {
         val mashhad = if (MAX_CARD && state.showMax) null else MaxCatalog.forRow(installed.map { it.packageName }, state.chosenPackage)
         return AppList.load(this).mapNotNull { app ->
             when (app.packageName) {
-                packageName -> null
+                in OWN_PACKAGES -> null
                 mashhad -> app.copy(label = getString(R.string.mashhad_app))
                 in MaxCatalog.packages -> null
                 else -> app
@@ -775,6 +775,9 @@ class HomeActivity : Activity() {
     )
 
     companion object {
+        /** The release id and the trial id: the launcher never lists itself or its other build. */
+        private val OWN_PACKAGES = setOf("shop.mashhad.home", "shop.mashhad.home.test")
+
         /** The Mashhad card is hidden for now, not removed (owner, 2026-12-27). True brings it back, with its settings row. */
         private const val MAX_CARD = false
         const val TAG_CARD_BUTTON = "card-button"
