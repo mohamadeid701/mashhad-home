@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.5.0 on branch `trial/0.5.0` (0.4.2 to 0.4.4 stay on `trial/0.4.2`)
+**Version**: 0.5.1 on branch `trial/0.5.1` (0.5.0 stays on `trial/0.5.0`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -42,6 +42,9 @@
 
 ## 0.5.0 (2026-12-27, branch `trial/0.5.0`)
 - Ramadan look the owner chose on a trial stream (no viewer votes recorded, the vote may be repeated): dhikr arch, swinging lanterns, one of four palettes. Details in TRIAL-0.5.0.md.
+
+## 0.5.1 (2026-12-27, branch `trial/0.5.1`)
+- Settings choose the colour (purple, green, navy, wine) and whether the lanterns move. Both are saved. Details in TRIAL-0.5.1.md.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

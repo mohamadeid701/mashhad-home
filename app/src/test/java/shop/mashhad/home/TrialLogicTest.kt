@@ -76,6 +76,20 @@ class TrialLogicTest {
     }
 
     @Test
+    fun lookChoicesSurviveARoundTripAndOlderBoxesKeepTheDefault() {
+        val state = HomeState(countryId = "sa", cityId = "makkah", paletteId = Palette.GREEN.id, lanternsMove = false)
+        assertEquals(state, HomeState.decode(state.encode()))
+        assertEquals(Palette.GREEN, state.palette)
+        // Saved by 0.5.0, before the look could be chosen in settings.
+        val old = HomeState.decode("1\n1\nmakkah\n\nsa\n\n")
+        assertEquals(Palette.DEFAULT, old.palette)
+        assertTrue(old.lanternsMove)
+        // An id this version does not know falls back instead of failing.
+        assertEquals(Palette.DEFAULT, Palette.byId("blue"))
+        assertEquals(listOf("purple", "green", "navy", "wine"), Palette.entries.map { it.id })
+    }
+
+    @Test
     fun countriesLeadToTheirCities() {
         assertTrue(Cities.countries.size > 200)
         assertTrue(Cities.inCountry("sa").map { it.id }.containsAll(listOf("makkah", "riyadh", "jeddah")))

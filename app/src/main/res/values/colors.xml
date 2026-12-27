@@ -5,6 +5,6 @@
     <color name="gold">#E6BC6A</color>
     <color name="card">#0D1A33</color>
     <color name="muted">#9AA6C0</color>
-    <!-- The first moment before the screen draws: Palette.CURRENT.night -->
+    <!-- The first moment before the screen draws: Palette.DEFAULT.night -->
     <color name="night">#FF190A2C</color>
 </resources>

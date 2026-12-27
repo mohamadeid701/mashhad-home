@@ -106,6 +106,12 @@ class Lantern(context: Context, private val palette: Palette, period: Long) : Vi
 
     fun stop() = swing.pause()
 
+    /** Hangs straight and costs the box nothing. */
+    fun still() {
+        swing.cancel()
+        rotation = 0f
+    }
+
     override fun onDraw(canvas: Canvas) {
         val unit = width / WIDTH
         canvas.translate(width / 2f, 0f)

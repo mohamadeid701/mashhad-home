@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Outline
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -76,11 +77,20 @@ class HomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = HomeStore(this)
         look = Look(this)
+        buildScreen()
+    }
+
+    /** The background and the empty layer above it, in the colours the user picked. */
+    private fun buildScreen() {
+        Look.palette = store.load().palette
+        overlay = null
+        focusBeforeOverlay = null
+        shownKey = null
         root = FrameLayout(this).apply { setBackgroundColor(Look.NIGHT) }
         root.clipChildren = false
-        root.addView(NightSky(this, Look.PALETTE), match())
+        root.addView(NightSky(this, Look.palette), match())
         // The two hang in the empty stretch between the clock and the name.
-        lanterns = listOf(Lantern(this, Look.PALETTE, 4_600L) to 392, Lantern(this, Look.PALETTE, 5_700L) to 650).map { (lantern, x) ->
+        lanterns = listOf(Lantern(this, Look.palette, 4_600L) to 392, Lantern(this, Look.palette, 5_700L) to 650).map { (lantern, x) ->
             root.addView(lantern, FrameLayout.LayoutParams(dp(Lantern.WIDTH.toInt()), dp(Lantern.HEIGHT.toInt()), Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = dp(x - Lantern.WIDTH.toInt() / 2)
             })
@@ -95,7 +105,7 @@ class HomeActivity : Activity() {
         super.onResume()
         if (overlay == null) refreshHome()
         startClock()
-        lanterns.forEach { it.start() }
+        moveLanterns()
         handler.removeCallbacks(turnDhikr)
         handler.postDelayed(turnDhikr, DHIKR_EVERY)
     }
@@ -105,6 +115,11 @@ class HomeActivity : Activity() {
         handler.removeCallbacks(turnDhikr)
         lanterns.forEach { it.stop() }
         super.onPause()
+    }
+
+    private fun moveLanterns() {
+        val move = store.load().lanternsMove
+        lanterns.forEach { if (move) it.start() else it.still() }
     }
 
     /** One timer only: rebuilding the screen must not leave a second one running. */
@@ -191,7 +206,7 @@ class HomeActivity : Activity() {
             }
             // The row runs from the right, so the arch takes the right half and the card the left.
             if (prayerAlone) {
-                val arch = DhikrArch(this, Look.PALETTE, look)
+                val arch = DhikrArch(this, Look.palette, look)
                 dhikr = arch
                 cards.addView(arch, LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginEnd = dp(14) })
             }
@@ -473,8 +488,7 @@ class HomeActivity : Activity() {
             "${getString(R.string.asr)}: ${getString(if (state.hanafiAsr(city)) R.string.asr_hanafi else R.string.asr_standard)}" to {
                 val next = if (state.hanafiAsr(city)) HomeState.STANDARD else HomeState.HANAFI
                 store.save(store.load().copy(asr = next))
-                closeOverlay()
-                showHome()
+                backFromSettings()
             },
         )
         val maxRow = if (!MAX_CARD) emptyList() else listOf<Pair<String, () -> Unit>>(
@@ -484,11 +498,18 @@ class HomeActivity : Activity() {
                 showHome()
             },
         )
-        val rows = maxRow + listOf<Pair<String, () -> Unit>>(
+        val lookRows = listOf<Pair<String, () -> Unit>>(
+            "${getString(R.string.colour)}: ${getString(state.palette.title)}" to { openColours() },
+            "${getString(R.string.lanterns)}: ${getString(if (state.lanternsMove) R.string.lanterns_move else R.string.lanterns_still)}" to {
+                store.save(store.load().copy(lanternsMove = !store.load().lanternsMove))
+                moveLanterns()
+                backFromSettings()
+            },
+        )
+        val rows = lookRows + maxRow + listOf<Pair<String, () -> Unit>>(
             (if (state.showPrayer) getString(R.string.hide_prayer) else getString(R.string.show_prayer)) to {
                 store.save(store.load().copy(showPrayer = !store.load().showPrayer))
-                closeOverlay()
-                showHome()
+                backFromSettings()
             },
             getString(R.string.make_home) to {
                 closeOverlay()
@@ -498,20 +519,50 @@ class HomeActivity : Activity() {
         showList(getString(R.string.settings), rows)
     }
 
+    /** A new colour shows at once, with the remote on «إعداد», so the next colour is two presses away. */
+    private fun openColours() {
+        val current = store.load().palette
+        val rows = Palette.entries.map { palette ->
+            getString(palette.title) to {
+                store.save(store.load().copy(paletteId = palette.id))
+                buildScreen()
+                moveLanterns()
+                backFromSettings()
+            }
+        }
+        showList(getString(R.string.colour), rows, Palette.entries.map { look.sample(it) }, Palette.entries.indexOf(current))
+    }
+
+    /** A choice made in settings leaves the remote on «إعداد», where it was opened from. */
+    private fun backFromSettings() {
+        closeOverlay()
+        refreshHome()
+        val settings = ArrayList<View>()
+        collectTagged(home, TAG_SETTINGS, settings)
+        settings.firstOrNull()?.requestFocus()
+    }
+
+    private val Palette.title: Int
+        get() = when (this) {
+            Palette.PURPLE -> R.string.colour_purple
+            Palette.GREEN -> R.string.colour_green
+            Palette.NAVY -> R.string.colour_navy
+            Palette.WINE -> R.string.colour_wine
+        }
+
     private fun openMethods(city: City) {
         val automatic = "${getString(R.string.method_auto)} · ${PrayerMethod.ofCountry(city.countryId).title}"
         val choices = listOf(automatic to "") + PrayerMethod.entries.map { it.title to it.id }
         val rows = choices.map { (title, id) ->
             title to {
                 store.save(store.load().copy(methodId = id))
-                closeOverlay()
-                showHome()
+                backFromSettings()
             }
         }
         showList(getString(R.string.method), rows)
     }
 
-    private fun showList(title: String, rows: List<Pair<String, () -> Unit>>) {
+    private fun showList(title: String, rows: List<Pair<String, () -> Unit>>, marks: List<Drawable> = emptyList(), startAt: Int = 0) {
         if (overlay == null) focusBeforeOverlay = home.findFocus()
         overlay?.let { root.removeView(it) }
         // The screen behind stays visible but out of the remote's reach.
@@ -533,9 +584,13 @@ class HomeActivity : Activity() {
         panel.addView(gap(12))
         val list = column()
         var first: View? = null
-        rows.forEach { (titleText, action) ->
+        rows.forEachIndexed { index, (titleText, action) ->
             val item = listRow(titleText, action)
-            if (first == null) first = item
+            marks.getOrNull(index)?.let {
+                item.setCompoundDrawablesRelativeWithIntrinsicBounds(it, null, null, null)
+                item.compoundDrawablePadding = dp(12)
+            }
+            if (index == startAt) first = item
             list.addView(item, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
         }
         val scroll = ScrollView(this).apply {

@@ -41,18 +41,27 @@ class Look(context: Context) {
         if (strokeDp > 0) setStroke(dp(strokeDp), stroke)
     }
 
+    /** The colour of a palette as a small round sample, for the list the user picks from. */
+    fun sample(palette: Palette) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(palette.dome.toInt())
+        setStroke(dp(2), palette.gold.toInt())
+        setSize(dp(22), dp(22))
+    }
+
     companion object {
-        val PALETTE = Palette.CURRENT
-        val NIGHT = PALETTE.night.toInt()
-        val IVORY = PALETTE.ivory.toInt()
-        val GOLD = PALETTE.gold.toInt()
-        val MUTED = PALETTE.muted.toInt()
-        val GLASS = PALETTE.between(0.10f, 0xCC)
-        val SHEET = PALETTE.between(0.20f, 0xF7)
-        val BUTTON = PALETTE.between(0.45f, 0xCC)
-        val TILE_FOCUSED = PALETTE.between(0.80f, 0xF0)
+        /** The colours in use. The screen sets this before it draws, and draws itself again when it changes. */
+        var palette = Palette.DEFAULT
+        val NIGHT get() = palette.night.toInt()
+        val IVORY get() = palette.ivory.toInt()
+        val GOLD get() = palette.gold.toInt()
+        val MUTED get() = palette.muted.toInt()
+        val GLASS get() = palette.between(0.10f, 0xCC)
+        val SHEET get() = palette.between(0.20f, 0xF7)
+        val BUTTON get() = palette.between(0.45f, 0xCC)
+        val TILE_FOCUSED get() = palette.between(0.80f, 0xF0)
         const val HAIRLINE = 0x30FFFFFF
-        val SCRIM = PALETTE.between(0f, 0xD9)
+        val SCRIM get() = palette.between(0f, 0xD9)
 
         fun alpha(color: Int, alpha: Int) = (color and 0xFFFFFF) or (alpha shl 24)
     }

@@ -10,7 +10,7 @@
 
 1. الخلفية: أذكار وألوان رمضان.
 2. الحركة: الفوانيس تتمايل.
-3. اللون: `Palette.CURRENT`، يتغيّر بسطر واحد (`PURPLE` أو `GREEN` أو `NAVY` أو `WINE`)، ومعه `night` في `colors.xml`.
+3. اللون: `Palette.CURRENT`، يتغيّر بسطر واحد (`PURPLE` أو `GREEN` أو `NAVY` أو `WINE`)، ومعه `night` في `colors.xml`. (من 0.5.1 صار اختياراً في «إعداد».)
 
 ## كيف بُني
 

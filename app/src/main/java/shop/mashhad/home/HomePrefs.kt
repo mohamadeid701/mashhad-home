@@ -9,7 +9,12 @@ data class HomeState(
     /** Empty means automatic: the method and asr of the chosen country. */
     val methodId: String = "",
     val asr: String = "",
+    /** Empty means the default colours. */
+    val paletteId: String = "",
+    val lanternsMove: Boolean = true,
 ) {
+    val palette: Palette get() = Palette.byId(paletteId)
+
     fun prayerMethod(city: City): PrayerMethod = PrayerMethod.byId(methodId) ?: PrayerMethod.ofCountry(city.countryId)
 
     fun hanafiAsr(city: City): Boolean = when (asr) {
@@ -26,6 +31,8 @@ data class HomeState(
         countryId,
         methodId,
         asr,
+        paletteId,
+        if (lanternsMove) "1" else "0",
     ).joinToString("\n")
 
     companion object {
@@ -47,6 +54,8 @@ data class HomeState(
                 countryId = countryId,
                 methodId = p.getOrNull(5).orEmpty(),
                 asr = p.getOrNull(6).orEmpty(),
+                paletteId = p.getOrNull(7).orEmpty(),
+                lanternsMove = p.getOrNull(8) != "0",
             )
         }
     }

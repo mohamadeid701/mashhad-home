@@ -13,6 +13,14 @@
     <string name="pick_edition">أكثر من نسخة مثبتة</string>
     <string name="choose_edition">اختر النسخة</string>
     <string name="change_edition">تغيير النسخة</string>
+    <string name="colour">لون الواجهة</string>
+    <string name="colour_purple">بنفسجي</string>
+    <string name="colour_green">أخضر</string>
+    <string name="colour_navy">كحلي</string>
+    <string name="colour_wine">خمري</string>
+    <string name="lanterns">الفوانيس</string>
+    <string name="lanterns_move">تتحرّك</string>
+    <string name="lanterns_still">ثابتة</string>
     <string name="prayer">مواقيت الصلاة</string>
     <string name="pick_country">اختر الدولة</string>
     <string name="pick_city">اختر المدينة</string>
