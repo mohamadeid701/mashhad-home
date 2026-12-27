@@ -40,6 +40,8 @@ class HomeActivity : Activity() {
     private lateinit var look: Look
     private lateinit var root: FrameLayout
     private lateinit var home: FrameLayout
+    private lateinit var lanterns: List<Lantern>
+    private var dhikr: DhikrArch? = null
     private var clockView: TextView? = null
     private var dateView: TextView? = null
     private var prayerBoard: PrayerBoard? = null
@@ -63,16 +65,27 @@ class HomeActivity : Activity() {
         }
     }
 
+    private val turnDhikr = object : Runnable {
+        override fun run() {
+            dhikr?.next()
+            handler.postDelayed(this, DHIKR_EVERY)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = HomeStore(this)
         look = Look(this)
-        root = FrameLayout(this).apply { setBackgroundColor(Look.NAVY) }
-        // The same backdrop as the Mashhad app, so the box feels like one product.
-        root.addView(ImageView(this).apply {
-            setImageResource(R.drawable.cinema_background)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-        }, match())
+        root = FrameLayout(this).apply { setBackgroundColor(Look.NIGHT) }
+        root.clipChildren = false
+        root.addView(NightSky(this, Look.PALETTE), match())
+        // The two hang in the empty stretch between the clock and the name.
+        lanterns = listOf(Lantern(this, Look.PALETTE, 4_600L) to 392, Lantern(this, Look.PALETTE, 5_700L) to 650).map { (lantern, x) ->
+            root.addView(lantern, FrameLayout.LayoutParams(dp(Lantern.WIDTH.toInt()), dp(Lantern.HEIGHT.toInt()), Gravity.TOP or Gravity.LEFT).apply {
+                leftMargin = dp(x - Lantern.WIDTH.toInt() / 2)
+            })
+            lantern
+        }
         home = FrameLayout(this)
         root.addView(home, match())
         setContentView(root)
@@ -82,10 +95,15 @@ class HomeActivity : Activity() {
         super.onResume()
         if (overlay == null) refreshHome()
         startClock()
+        lanterns.forEach { it.start() }
+        handler.removeCallbacks(turnDhikr)
+        handler.postDelayed(turnDhikr, DHIKR_EVERY)
     }
 
     override fun onPause() {
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(turnDhikr)
+        lanterns.forEach { it.stop() }
         super.onPause()
     }
 
@@ -130,6 +148,7 @@ class HomeActivity : Activity() {
         val focusedApp = appTiles.entries.firstOrNull { it.value === focused }?.key
         appTiles.clear()
         prayerBoard = null
+        dhikr = null
         home.removeAllViews()
         home.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         val state = store.load()
@@ -162,7 +181,7 @@ class HomeActivity : Activity() {
         val installed = installedMax()
         val cardViews = ArrayList<View>()
         if (MAX_CARD && state.showMax) cardViews += maxCard(state, installed)
-        // Alone on the screen, the prayer card keeps to the left half, and the right half shows the background.
+        // Alone on the screen, the prayer card keeps to the left half, and the dhikr arch fills the right half.
         val prayerAlone = state.showPrayer && cardViews.isEmpty()
         if (state.showPrayer) cardViews += prayerCard(state)
         if (cardViews.isNotEmpty()) {
@@ -170,8 +189,12 @@ class HomeActivity : Activity() {
                 clipChildren = false
                 clipToPadding = false
             }
-            // The row runs from the right, so an empty first half pushes the card to the left.
-            if (prayerAlone) cards.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
+            // The row runs from the right, so the arch takes the right half and the card the left.
+            if (prayerAlone) {
+                val arch = DhikrArch(this, Look.PALETTE, look)
+                dhikr = arch
+                cards.addView(arch, LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginEnd = dp(14) })
+            }
             cardViews.forEachIndexed { index, card ->
                 cards.addView(card, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (index > 0 || prayerAlone) marginStart = dp(14) })
             }
@@ -674,7 +697,7 @@ class HomeActivity : Activity() {
             background = look.button(false)
             setOnFocusChangeListener { view, focused ->
                 view.background = look.button(focused)
-                (view as TextView).setTextColor(if (focused) Look.NAVY else Look.IVORY)
+                (view as TextView).setTextColor(if (focused) Look.NIGHT else Look.IVORY)
                 grow(view, focused, 1.05f)
             }
             setOnClickListener { onOk() }
@@ -701,7 +724,7 @@ class HomeActivity : Activity() {
             setOnFocusChangeListener { view, focused ->
                 view.background = look.row(focused)
                 (view as TextView).apply {
-                    setTextColor(if (focused) Look.NAVY else Look.IVORY)
+                    setTextColor(if (focused) Look.NIGHT else Look.IVORY)
                     typeface = if (focused) look.bold else look.regular
                 }
             }
@@ -787,6 +810,7 @@ class HomeActivity : Activity() {
         const val TAG_APP = "app-tile"
         const val TAG_SETTINGS = "settings"
         private const val SUNRISE = 1
+        private const val DHIKR_EVERY = 20_000L
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }

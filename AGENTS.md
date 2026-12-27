@@ -26,8 +26,8 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.4.2` (version 0.4.4), not merged to main.
-`trial/0.4.1` remains the previous trial. The Max card is hidden on purpose: read docs/TRIAL-0.4.2.md. The look follows the Mashhad app and lives in `Look.kt`: read docs/TRIAL-0.4.1.md before changing it.
+Phase 1 trial is on branch `trial/0.5.0` (version 0.5.0), not merged to main.
+`trial/0.4.2` remains the previous trial. The look is the Ramadan one: read docs/TRIAL-0.5.0.md before changing it. The Max card is hidden on purpose: read docs/TRIAL-0.4.2.md. The look follows the Mashhad app and lives in `Look.kt`: read docs/TRIAL-0.4.1.md before changing it.
 Read docs/TRIAL-0.4.0.md before changing prayer, and docs/TRIAL-0.3.0.md before changing boot or the Max card.
 City ids are saved on devices. Never rename one in `mashhad-cities.txt`; change `scripts/build-cities.py` and rebuild the file.
 Prefer the downloader package `com.mashhadmax.tv` when it is installed, unless the user already saved another installed edition.

@@ -5,8 +5,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 
 /**
- * The look shared with the Mashhad app (its ui/Theme.kt): night navy, warm gold, glass panels,
- * hairline borders, and the Cairo font. Gold marks where the remote is.
+ * The Ramadan look the live viewers chose: a night sky, warm gold, glass panels, hairline borders,
+ * and the Cairo font. Colours come from [Palette]. Gold marks where the remote is.
  */
 class Look(context: Context) {
     private val density = context.resources.displayMetrics.density
@@ -31,7 +31,7 @@ class Look(context: Context) {
     fun tile(focused: Boolean) = if (focused) shape(14, TILE_FOCUSED, 2, GOLD) else shape(14, GLASS, 1, HAIRLINE)
 
     /** The prayer that comes next. */
-    fun nextPrayer() = shape(10, 0x26E6BC6A, 1, 0x80E6BC6A.toInt())
+    fun nextPrayer() = shape(10, alpha(GOLD, 0x26), 1, alpha(GOLD, 0x80))
 
     fun bar() = shape(2, GOLD, 0, 0)
 
@@ -42,15 +42,18 @@ class Look(context: Context) {
     }
 
     companion object {
-        const val NAVY = 0xFF020816.toInt()
-        const val IVORY = 0xFFF5F6FA.toInt()
-        const val GOLD = 0xFFE6BC6A.toInt()
-        const val MUTED = 0xFF9AA6C0.toInt()
-        const val GLASS = 0xB3091631.toInt()
-        const val SHEET = 0xF5081428.toInt()
-        const val BUTTON = 0xCC0D1A33.toInt()
-        const val TILE_FOCUSED = 0xF012284A.toInt()
-        const val HAIRLINE = 0x24FFFFFF
-        const val SCRIM = 0xD9020816.toInt()
+        val PALETTE = Palette.CURRENT
+        val NIGHT = PALETTE.night.toInt()
+        val IVORY = PALETTE.ivory.toInt()
+        val GOLD = PALETTE.gold.toInt()
+        val MUTED = PALETTE.muted.toInt()
+        val GLASS = PALETTE.between(0.10f, 0xCC)
+        val SHEET = PALETTE.between(0.20f, 0xF7)
+        val BUTTON = PALETTE.between(0.45f, 0xCC)
+        val TILE_FOCUSED = PALETTE.between(0.80f, 0xF0)
+        const val HAIRLINE = 0x30FFFFFF
+        val SCRIM = PALETTE.between(0f, 0xD9)
+
+        fun alpha(color: Int, alpha: Int) = (color and 0xFFFFFF) or (alpha shl 24)
     }
 }
