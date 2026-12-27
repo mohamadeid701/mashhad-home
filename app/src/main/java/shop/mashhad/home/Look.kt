@@ -5,7 +5,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 
 /**
- * The Ramadan look the live viewers chose: a night sky, warm gold, glass panels, hairline borders,
+ * The Ramadan look the owner chose on a trial stream: a night sky, warm gold, glass panels, hairline borders,
  * and the Cairo font. Colours come from [Palette]. Gold marks where the remote is.
  */
 class Look(context: Context) {

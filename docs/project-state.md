@@ -41,7 +41,7 @@
 - 0.4.3: trial builds use the id `shop.mashhad.home.test`, install beside 0.4.1, and open on Makkah. Details in TRIAL-0.4.2.md.
 
 ## 0.5.0 (2026-12-27, branch `trial/0.5.0`)
-- Ramadan look voted by the live viewers: dhikr arch, swinging lanterns, one of four palettes. Details in TRIAL-0.5.0.md.
+- Ramadan look the owner chose on a trial stream (no viewer votes recorded, the vote may be repeated): dhikr arch, swinging lanterns, one of four palettes. Details in TRIAL-0.5.0.md.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

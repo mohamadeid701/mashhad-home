@@ -1,6 +1,6 @@
 package shop.mashhad.home
 
-/** Colours of the Ramadan look. The owner's live viewers vote between them; [CURRENT] is the one in use. */
+/** Colours of the Ramadan look. The owner lets live viewers vote between them; [CURRENT] is the one in use. */
 enum class Palette(
     val night: Long,
     val dusk: Long,
