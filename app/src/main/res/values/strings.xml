@@ -81,6 +81,12 @@
     <string name="hide_prayer">إخفاء مواقيت الصلاة</string>
     <string name="no_apps">لا توجد تطبيقات أخرى</string>
     <string name="back_hint">رجوع يغلق هذه القائمة</string>
+    <string name="guide_title">اجعل مشهد هوم الشاشة الرئيسية</string>
+    <string name="guide_1">1. انزل بالريموت إلى «مشهد هوم» في القائمة على اليسار</string>
+    <string name="guide_2">2. اضغط موافق لتصير الدائرة عنده</string>
+    <string name="guide_3">3. اضغط رجوع</string>
+    <string name="guide_note">الكتابة الإنجليزية شرح من النظام نفسه، وليست خطأ.</string>
+    <string name="guide_limit">بعض الأجهزة لا تسمح بتغيير الشاشة الرئيسية، فتعود إلى شاشتها بعد إعادة التشغيل.</string>
     <string name="make_home">اجعلها الشاشة الرئيسية</string>
     <string name="make_home_hint">اضغط زر Home في الريموت واختر مشهد هوم</string>
 </resources>

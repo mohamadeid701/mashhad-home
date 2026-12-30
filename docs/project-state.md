@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.6.2 on branch `trial/0.6.2` (0.6.1 stays on `trial/0.6.1`)
+**Version**: 0.6.3 on branch `trial/0.6.3` (0.6.2 stays on `trial/0.6.2`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -63,6 +63,10 @@
 - Owner, by voice: no app name on the home screen; adhkar and settings stay but small; weather in the freed place.
 - Top line: clock, Gregorian and Hijri dates, weather, two small buttons. It is shorter, and the two cards are taller.
 - Weather for the prayer city from open-meteo.com, hourly, with a switch in settings. Not yet seen with a live answer: the service refused this workspace for its daily limit. Source for a public release is the owner's decision.
+
+## 0.6.3 (2026-12-30, branch `trial/0.6.3`)
+- Seen on the owner's emulator with 0.6.2: live weather works (8°, light rain, Berlin).
+- The system's "Default home app" screen is see-through and in English; the owner took its description line for an error. We now go dark behind it and show the steps in Arabic.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

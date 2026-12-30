@@ -55,6 +55,7 @@ class HomeActivity : Activity() {
     private var weatherBoard: WeatherBoard? = null
     private var weatherAsked = 0L
     private var overlay: View? = null
+    private var homeGuide: View? = null
     private var overlayBack: (() -> Unit)? = null
     private var reader: Reader? = null
     private var previewing = false
@@ -129,6 +130,9 @@ class HomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Back from the system's home-app screen: the guide behind it has done its work.
+        homeGuide?.let { root.removeView(it) }
+        homeGuide = null
         if (overlay == null) refreshHome()
         startClock()
         moveLanterns()
@@ -856,13 +860,46 @@ class HomeActivity : Activity() {
         wanted.firstOrNull()?.requestFocus()
     }
 
+    /**
+     * Opens the system's own screen for choosing the home app. That screen is in English and see-through
+     * on some boxes, so ours goes dark behind it and says in Arabic what to press. The system list is on
+     * the left, so the steps stand on the right.
+     */
     private fun offerAsHome() {
         val settings = Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             startActivity(settings)
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, getString(R.string.make_home_hint), Toast.LENGTH_LONG).show()
+            return
         }
+        homeGuide?.let { root.removeView(it) }
+        val guide = FrameLayout(this).apply {
+            setBackgroundColor(Look.NIGHT)
+            isClickable = true
+        }
+        val steps = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        steps.addView(heading(getString(R.string.guide_title), 22f))
+        steps.addView(gap(14))
+        listOf(R.string.guide_1, R.string.guide_2, R.string.guide_3).forEach {
+            steps.addView(label(getString(it), 18f, Look.IVORY, false).apply { maxLines = 2 })
+            steps.addView(gap(10))
+        }
+        steps.addView(gap(8))
+        steps.addView(label(getString(R.string.guide_note), 14f, Look.GOLD, false).apply { maxLines = 2 })
+        // The system writes one long English line across the middle of the screen: the steps stay above it,
+        // and the last note below it.
+        guide.addView(steps, FrameLayout.LayoutParams(dp(480), WRAP, Gravity.RIGHT or Gravity.TOP).apply {
+            rightMargin = dp(48)
+            topMargin = dp(56)
+        })
+        val limit = label(getString(R.string.guide_limit), 13f, Look.MUTED, false).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        guide.addView(limit, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.RIGHT or Gravity.BOTTOM).apply {
+            rightMargin = dp(48)
+            bottomMargin = dp(60)
+        })
+        homeGuide = guide
+        root.addView(guide, match())
     }
 
     private fun collectTagged(view: View, tag: String, into: MutableList<View>) {
