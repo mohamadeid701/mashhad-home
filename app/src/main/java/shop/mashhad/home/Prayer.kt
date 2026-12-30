@@ -2,7 +2,6 @@ package shop.mashhad.home
 
 import java.time.DateTimeException
 import java.time.LocalDate
-import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
 import java.util.Locale
 import kotlin.math.abs
@@ -74,11 +73,7 @@ object Prayer {
     /** Umm al-Qura moves isha to two hours after maghrib in Ramadan, inside Saudi Arabia. */
     private fun ramadanMinutes(city: City, method: PrayerMethod, date: LocalDate): Int {
         if (method != PrayerMethod.MAKKAH || city.countryId != "sa") return 0
-        return try {
-            if (HijrahDate.from(date).get(ChronoField.MONTH_OF_YEAR) == 9) 30 else 0
-        } catch (_: DateTimeException) {
-            0
-        }
+        return if (Hijri.of(date).month == 9) 30 else 0
     }
 
     /** Near the poles the sun may not rise or set at all. Use the nearest latitude where it does. */

@@ -10,11 +10,11 @@ import android.graphics.drawable.GradientDrawable
  */
 class Look(context: Context) {
     private val density = context.resources.displayMetrics.density
-    val regular: Typeface = context.resources.getFont(R.font.cairo_regular)
-    val bold: Typeface = context.resources.getFont(R.font.cairo_bold)
+    val regular: Typeface = font(context, R.font.cairo_regular, "cairo_regular")
+    val bold: Typeface = font(context, R.font.cairo_bold, "cairo_bold")
 
     /** Amiri, a naskh face that carries every mark of the Quran text. For ayat, hadith and adhkar. */
-    val naskh: Typeface = context.resources.getFont(R.font.amiri_regular)
+    val naskh: Typeface = font(context, R.font.amiri_regular, "amiri_regular")
 
     fun dp(value: Int) = (value * density).toInt()
 
@@ -77,6 +77,23 @@ class Look(context: Context) {
         val TILE_FOCUSED get() = palette.between(0.80f, 0xF0)
         const val HAIRLINE = 0x30FFFFFF
         val SCRIM get() = palette.between(0f, 0xD9)
+
+        /**
+         * A font from the app's own files. Android 8 and later read it directly. Older ones cannot,
+         * so the file is copied out once and read from there. A box that fails even that gets its own font.
+         */
+        fun font(context: Context, id: Int, name: String): Typeface {
+            if (android.os.Build.VERSION.SDK_INT >= 26) return context.resources.getFont(id)
+            return try {
+                val copy = java.io.File(context.cacheDir, "$name.ttf")
+                if (!copy.exists() || copy.length() == 0L) {
+                    context.resources.openRawResource(id).use { from -> copy.outputStream().use { to -> from.copyTo(to) } }
+                }
+                Typeface.createFromFile(copy)
+            } catch (_: Exception) {
+                Typeface.DEFAULT
+            }
+        }
 
         fun alpha(color: Int, alpha: Int) = (color and 0xFFFFFF) or (alpha shl 24)
     }

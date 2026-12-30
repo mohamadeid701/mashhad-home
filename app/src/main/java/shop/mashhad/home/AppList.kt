@@ -64,4 +64,15 @@ object AppList {
             if (pkg !in into) into[pkg] = info to category
         }
     }
+
+    /**
+     * Whether an app looks like the live TV app of a satellite receiver (often called DTV).
+     * Only a guess from its name, used to list such apps first; the user makes the choice.
+     */
+    fun looksLikeLiveTv(packageName: String, label: String): Boolean {
+        val text = "$packageName $label".lowercase()
+        return LIVE_TV.any { it in text }
+    }
+
+    private val LIVE_TV = listOf("dtv", "dvb", "livetv", "live tv", "live channels", "tvinput", "satellite", "قنوات", "البث المباشر", "تلفزيون", "ستلايت", "دش")
 }

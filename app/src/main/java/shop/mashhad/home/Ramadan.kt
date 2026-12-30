@@ -159,7 +159,7 @@ class DhikrArch(context: Context, private val palette: Palette, look: Look) : Vi
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = palette.gold.toInt()
         textAlign = Paint.Align.CENTER
-        typeface = context.resources.getFont(R.font.amiri_bold)
+        typeface = Look.font(context, R.font.amiri_bold, "amiri_bold")
     }
     private val inset = look.dp(2).toFloat()
     private val gap = look.dp(10).toFloat()

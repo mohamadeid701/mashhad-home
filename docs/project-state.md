@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.6.5 on branch `trial/0.6.5` (0.6.4 stays on `trial/0.6.4`)
+**Version**: 0.7.0 on branch `trial/0.7.0` (0.6.5 stays on `trial/0.6.5`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -75,6 +75,11 @@
 
 ## 0.6.5 (2026-12-30, branch `trial/0.6.5`)
 - Settings row «نسخة مشهد», only when more than one edition is installed: it picks which edition the one Mashhad tile opens. The picker had been lost with the Max card in 0.6.0.
+
+## 0.7.0 (2026-12-30, branch `trial/0.7.0`)
+- minSdk 26 -> 21, with core library desugaring for java.time, fonts copied out of the APK on old Android, and an arithmetic Hijri fallback.
+- «ابدأ على»: an app the box opens once after each start (a receiver's satellite channels). Off by default.
+- Screens run without a crash against Android 5.0, 6.0, 7.1, 9 and 14 classes in Robolectric. Not yet on a real old device, and desugared java.time is unproven there.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

@@ -267,4 +267,26 @@ class TrialLogicTest {
         // Coordinates are rounded to about a kilometre: the city, not a house.
         assertTrue(Weather.url(Cities.byId("makkah")!!).contains(Regex("latitude=[0-9]+\\.[0-9]{2}&longitude=[0-9]+\\.[0-9]{2}&")))
     }
+
+    @Test
+    fun oldBoxesGetAnArithmeticHijriDateAtMostADayOff() {
+        // 1 Muharram 1 AH and a known modern date of the arithmetic calendar.
+        assertEquals(Hijri.Date(1, 1, 1), Hijri.tabular(LocalDate.of(622, 7, 19)))
+        for (day in listOf(LocalDate.of(2026, 12, 30), LocalDate.of(2027, 2, 8), LocalDate.of(2024, 3, 11), LocalDate.of(2030, 6, 1))) {
+            val exact = Hijri.of(day)
+            val near = (-1L..1L).map { Hijri.tabular(day.plusDays(it)) }
+            assertTrue("$day $exact $near", exact in near)
+        }
+    }
+
+    @Test
+    fun aReceiversLiveTvAppIsListedFirstAndTheChoiceIsSaved() {
+        assertTrue(AppList.looksLikeLiveTv("com.vendor.dtvplayer", "DTV"))
+        assertTrue(AppList.looksLikeLiveTv("com.x.app", "Live TV"))
+        assertTrue(AppList.looksLikeLiveTv("com.x.app", "قنوات الدش"))
+        assertTrue(!AppList.looksLikeLiveTv("com.google.android.youtube.tv", "YouTube"))
+        val state = HomeState(startPackage = "com.vendor.dtvplayer")
+        assertEquals(state, HomeState.decode(state.encode()))
+        assertEquals("", HomeState.decode("1\n1\nmakkah").startPackage)
+    }
 }

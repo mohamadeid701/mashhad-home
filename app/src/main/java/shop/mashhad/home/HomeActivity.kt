@@ -134,6 +134,7 @@ class HomeActivity : Activity() {
         homeGuide?.let { root.removeView(it) }
         homeGuide = null
         if (overlay == null) refreshHome()
+        openStartApp()
         startClock()
         moveLanterns()
         handler.removeCallbacks(turn)
@@ -145,6 +146,29 @@ class HomeActivity : Activity() {
         handler.removeCallbacks(turn)
         lanterns.forEach { it.stop() }
         super.onPause()
+    }
+
+    /**
+     * A satellite receiver's owner expects the box to start on the channels. If an app was chosen for that,
+     * it opens the first time the home screen shows after the box starts, and only shortly after the start.
+     * From then on, Home brings this screen.
+     */
+    private fun openStartApp() {
+        val boot = bootId()
+        if (boot == store.lastBoot()) return
+        store.saveBoot(boot)
+        val wanted = store.load().startPackage
+        if (wanted.isEmpty() || android.os.SystemClock.elapsedRealtime() > START_WINDOW) return
+        AppList.load(this).firstOrNull { it.packageName == wanted }?.let { launchApp(it) }
+    }
+
+    /** A number that changes each time the box starts. Before Android 7 it is the start time, to the minute. */
+    private fun bootId(): Long {
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            val count = android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+            if (count >= 0) return count.toLong()
+        }
+        return (System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()) / 120_000L
     }
 
     private fun moveLanterns() {
@@ -565,6 +589,25 @@ class HomeActivity : Activity() {
         showList(getString(R.string.pick_city), rows, back = back)
     }
 
+    /** Which app the box starts on. Apps that look like a receiver's live TV come first. */
+    private fun openStartApps(back: () -> Unit, done: () -> Unit) {
+        val apps = AppList.load(this).filterNot { it.packageName in OWN_PACKAGES }
+        val sorted = apps.filter { AppList.looksLikeLiveTv(it.packageName, it.label) } + apps.filterNot { AppList.looksLikeLiveTv(it.packageName, it.label) }
+        val rows = listOf<Pair<String, () -> Unit>>(
+            getString(R.string.start_home) to {
+                store.save(store.load().copy(startPackage = ""))
+                done()
+            },
+        ) + sorted.map { app ->
+            app.label to {
+                store.save(store.load().copy(startPackage = app.packageName))
+                done()
+            }
+        }
+        val current = store.load().startPackage
+        showList(getString(R.string.set_start), rows, startAt = sorted.indexOfFirst { it.packageName == current } + 1, back = back)
+    }
+
     private fun openMethods(city: City, back: () -> Unit, done: () -> Unit) {
         val automatic = "${getString(R.string.method_auto)} · ${PrayerMethod.ofCountry(city.countryId).title}"
         val choices = listOf(automatic to "") + PrayerMethod.entries.map { it.title to it.id }
@@ -764,7 +807,10 @@ class HomeActivity : Activity() {
             backHome()
             offerAsHome()
         }
-        val atBoot = android.provider.Settings.canDrawOverlays(this)
+        val startApp = AppList.load(this).firstOrNull { it.packageName == state.startPackage }
+        rows += Setting(getString(R.string.set_start), startApp?.label ?: getString(R.string.start_home)) { openStartApps(again, chosen) }
+        // Before Android 6 an app may always open itself, and there is nothing to allow.
+        val atBoot = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)
         rows += Setting(getString(R.string.set_boot), getString(if (atBoot) R.string.enabled else R.string.set_home_do)) {
             backHome()
             offerOpenAtBoot()
@@ -895,6 +941,7 @@ class HomeActivity : Activity() {
      * nothing else with it here: the launcher draws nothing over other apps.
      */
     private fun offerOpenAtBoot() {
+        if (android.os.Build.VERSION.SDK_INT < 23) return
         val uri = Uri.parse("package:$packageName")
         val screens = listOf(
             Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, uri),
@@ -1255,6 +1302,9 @@ class HomeActivity : Activity() {
         const val TAG_SETTINGS = "settings"
         private const val SUNRISE = 1
         private const val TURN_EVERY = 20_000L
+
+        /** The start app opens only in the first minutes after the box starts. */
+        private const val START_WINDOW = 5 * 60_000L
         private const val PREVIEW = 0.40f
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT

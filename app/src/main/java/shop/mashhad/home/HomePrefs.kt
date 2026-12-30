@@ -19,6 +19,8 @@ data class HomeState(
     val showDaily: Boolean = true,
     /** Off means the box asks no weather service at all. */
     val showWeather: Boolean = true,
+    /** The app the box opens on after it starts, such as a receiver's satellite channels. Empty: the home screen. */
+    val startPackage: String = "",
 ) {
     val palette: Palette get() = Palette.byId(paletteId)
 
@@ -44,6 +46,7 @@ data class HomeState(
         hijriShift.toString(),
         if (showDaily) "1" else "0",
         if (showWeather) "1" else "0",
+        startPackage,
     ).joinToString("\n")
 
     companion object {
@@ -71,6 +74,7 @@ data class HomeState(
                 hijriShift = (p.getOrNull(10)?.toIntOrNull() ?: 0).coerceIn(-1, 1),
                 showDaily = p.getOrNull(11) != "0",
                 showWeather = p.getOrNull(12) != "0",
+                startPackage = p.getOrNull(13).orEmpty(),
             )
         }
     }

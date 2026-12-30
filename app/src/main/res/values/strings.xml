@@ -88,6 +88,8 @@
     <string name="guide_3">3. اضغط رجوع</string>
     <string name="guide_note">الكتابة الإنجليزية شرح من النظام نفسه، وليست خطأ.</string>
     <string name="guide_limit">بعض الأجهزة لا تسمح بتغيير الشاشة الرئيسية، فتعود إلى شاشتها بعد إعادة التشغيل.</string>
+    <string name="set_start">ابدأ على</string>
+    <string name="start_home">الشاشة الرئيسية</string>
     <string name="set_boot">الفتح مع تشغيل البوكس</string>
     <string name="enabled">مفعّل</string>
     <string name="boot_title">افتح مشهد هوم مع تشغيل البوكس</string>

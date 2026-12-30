@@ -21,8 +21,16 @@ class HomeStore(context: Context) {
         sp.edit().putString(WEATHER, reading.encode()).apply()
     }
 
+    /** Which start of the box the start app was last opened for, so it opens once per start and no more. */
+    fun lastBoot(): Long = sp.getLong(BOOT, -1L)
+
+    fun saveBoot(id: Long) {
+        sp.edit().putLong(BOOT, id).apply()
+    }
+
     private companion object {
         const val KEY = "state"
+        const val BOOT = "boot"
         const val WEATHER = "weather"
     }
 }

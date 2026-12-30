@@ -9,10 +9,11 @@ android {
 
     defaultConfig {
         applicationId = "shop.mashhad.home"
-        minSdk = 26
+        // Android 5.0. Satellite receivers and cheap boxes often run Android 7 or older.
+        minSdk = 21
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.6.5"
+        versionCode = 19
+        versionName = "0.7.0"
     }
 
     buildTypes {
@@ -26,6 +27,8 @@ android {
     }
 
     compileOptions {
+        // Dates and time zones (java.time) exist on the box only from Android 8. This brings them to older ones.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -35,5 +38,6 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation("junit:junit:4.13.2")
 }
