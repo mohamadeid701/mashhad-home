@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.6.4 on branch `trial/0.6.4` (0.6.3 stays on `trial/0.6.3`)
+**Version**: 0.6.5 on branch `trial/0.6.5` (0.6.4 stays on `trial/0.6.4`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -72,6 +72,9 @@
 - Owner's video of 0.6.3: the emulator is Google TV and takes the home app choice back by itself. Not our bug.
 - New setting «الفتح مع تشغيل البوكس»: the overlay permission, so `BootReceiver` may open the launcher six seconds after boot. Not yet seen on a device.
 - The Home button still opens Google TV. An accessibility service would catch it; the owner has not decided.
+
+## 0.6.5 (2026-12-30, branch `trial/0.6.5`)
+- Settings row «نسخة مشهد», only when more than one edition is installed: it picks which edition the one Mashhad tile opens. The picker had been lost with the Max card in 0.6.0.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

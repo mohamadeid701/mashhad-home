@@ -19,6 +19,7 @@
     <string name="set_look">المظهر</string>
     <string name="look_mashhad">مشهد</string>
     <string name="look_ramadan">رمضان · %1$s</string>
+    <string name="set_edition">نسخة مشهد</string>
     <string name="set_clock">الساعة</string>
     <string name="clock_24">24 ساعة</string>
     <string name="clock_12">12 ساعة</string>

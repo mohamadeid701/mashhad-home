@@ -2,9 +2,9 @@
 
 لانشر خفيف لأجهزة Android TV و Google TV. مشروع ملكي ومنفصل عن مشهد ماكس.
 
-## النسخة 0.6.4
+## النسخة 0.6.5
 
-على الفرع `trial/0.6.4`، وليست مدمجة في main.
+على الفرع `trial/0.6.5`، وليست مدمجة في main.
 
 - هوية مشهد أساساً، ومظهر رمضان ثيماً من الإعدادات
 - مشهد أول بطاقة: نسخة جوجل بلاي ثم نسخة الموقع
@@ -16,4 +16,4 @@
 
 - الطقس في السطر العلوي (للتجربة)
 
-التفاصيل: [docs/TRIAL-0.6.4.md](docs/TRIAL-0.6.4.md) و [docs/TRIAL-0.6.3.md](docs/TRIAL-0.6.3.md) و [docs/TRIAL-0.6.2.md](docs/TRIAL-0.6.2.md) و [docs/TRIAL-0.6.1.md](docs/TRIAL-0.6.1.md) و [docs/TRIAL-0.6.0.md](docs/TRIAL-0.6.0.md)
+التفاصيل: [docs/TRIAL-0.6.5.md](docs/TRIAL-0.6.5.md) و [docs/TRIAL-0.6.4.md](docs/TRIAL-0.6.4.md) و [docs/TRIAL-0.6.3.md](docs/TRIAL-0.6.3.md) و [docs/TRIAL-0.6.2.md](docs/TRIAL-0.6.2.md) و [docs/TRIAL-0.6.1.md](docs/TRIAL-0.6.1.md) و [docs/TRIAL-0.6.0.md](docs/TRIAL-0.6.0.md)

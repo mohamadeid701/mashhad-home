@@ -718,6 +718,15 @@ class HomeActivity : Activity() {
                 change(state.copy(lanternsMove = !state.lanternsMove))
             }
         }
+        // A test box can hold several editions of Mashhad. The row shows one tile, and this picks which.
+        val editions = installedMax()
+        if (editions.size > 1) {
+            val shown = MaxCatalog.forRow(editions.map { it.packageName }, state.chosenPackage)
+            val at = editions.indexOfFirst { it.packageName == shown }.coerceAtLeast(0)
+            rows += Setting(getString(R.string.set_edition), "${editions[at].title} · ${editions[at].version}") {
+                change(state.copy(chosenPackage = editions[(at + 1) % editions.size].packageName))
+            }
+        }
         rows += Setting(getString(R.string.set_clock), getString(if (state.clock12) R.string.clock_12 else R.string.clock_24)) {
             change(state.copy(clock12 = !state.clock12))
         }
