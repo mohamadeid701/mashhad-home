@@ -238,7 +238,8 @@ class HomeActivity : Activity() {
         val below = cardButtons.firstOrNull()?.id ?: appButtons.firstOrNull()?.id ?: settings.id
         cardButtons.forEachIndexed { index, button ->
             button.nextFocusDownId = appButtons.firstOrNull()?.id ?: settings.id
-            button.nextFocusUpId = adhkar.id
+            // The left card sits under the settings button, the right one under adhkar.
+            button.nextFocusUpId = if (button === left) settings.id else adhkar.id
             if (index > 0) button.nextFocusRightId = cardButtons[index - 1].id
             if (index + 1 < cardButtons.size) button.nextFocusLeftId = cardButtons[index + 1].id
         }
@@ -294,26 +295,51 @@ class HomeActivity : Activity() {
         }.start()
     }
 
+    /**
+     * The prayer card. On top: which prayer time it is now, and how long is left until the next one.
+     * Below: all the times, with the current one marked. OK on the card changes the place.
+     */
     private fun prayerCard(state: HomeState): View {
         val city = Cities.byId(state.cityId)
         val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
-        val card = card(column())
+        val card = card(column()).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            tag = TAG_CARD_BUTTON
+            setOnFocusChangeListener { view, focused -> view.background = look.card(focused) }
+            setOnClickListener {
+                if (country != null && city == null) openCities(country.id, ::backHome) { backHome() } else openCountries(::backHome) { backHome() }
+            }
+        }
         val top = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(heading(getString(R.string.prayer), 20f), LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(heading(getString(R.string.prayer), 18f), LinearLayout.LayoutParams(0, WRAP, 1f))
         card.addView(top)
         if (city == null) {
             val hint = if (country == null) getString(R.string.pick_country) else "${country.name} · ${getString(R.string.pick_city)}"
-            card.addView(gap(4))
-            card.addView(label(hint, 14f, Look.MUTED, false))
             card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-            val title = if (country == null) getString(R.string.pick_country) else getString(R.string.pick_city)
-            val open = if (country == null) ({ openCountries(::backHome) { backHome() } }) else ({ openCities(country.id, ::backHome) { backHome() } })
-            val line = row()
-            line.addView(textButton(title) { open() }.apply { tag = TAG_CARD_BUTTON })
-            card.addView(line)
+            card.addView(label(hint, 20f, Look.GOLD, true))
+            card.addView(label(getString(R.string.ok_to_choose), 13f, Look.MUTED, false))
+            card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
             return card
         }
-        top.addView(label(listOfNotNull(country?.name, city.name).joinToString(" · "), 14f, Look.GOLD, false))
+        top.addView(label(listOfNotNull(country?.name, city.name).joinToString(" · "), 13f, Look.GOLD, false))
+
+        // Now, on the right: the prayer time we are in. On the left: the time left until the next one.
+        val now = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        val nowCol = column()
+        nowCol.addView(label(getString(R.string.now), 13f, Look.MUTED, false))
+        val current = label("", 25f, Look.IVORY, true)
+        nowCol.addView(current)
+        now.addView(nowCol, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val leftCol = column().apply { gravity = Gravity.END }
+        val leftFor = label("", 13f, Look.MUTED, false)
+        val left = label("", 29f, Look.GOLD, true)
+        leftCol.addView(leftFor)
+        leftCol.addView(left)
+        now.addView(leftCol)
+        card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        card.addView(now)
+        card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
         val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha)
         val cells = ArrayList<LinearLayout>()
@@ -322,8 +348,8 @@ class HomeActivity : Activity() {
         val table = row()
         names.forEach { name ->
             val cell = column().apply { gravity = Gravity.CENTER }
-            val nameView = label(getString(name), 13f, Look.MUTED, false)
-            val timeView = label("--:--", 19f, Look.IVORY, true)
+            val nameView = label(getString(name), 12f, Look.MUTED, false)
+            val timeView = label("--:--", 17f, Look.IVORY, true)
             cell.addView(nameView)
             cell.addView(timeView)
             cells += cell
@@ -331,43 +357,37 @@ class HomeActivity : Activity() {
             timeViews += timeView
             table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(4) })
         }
-        card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(62)))
-        card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(54)))
 
-        val bottom = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        bottom.addView(textButton(getString(R.string.change_place)) { openCountries(::backHome) { backHome() } }.apply { tag = TAG_CARD_BUTTON })
-        val next = label("", 14f, Look.GOLD, true).apply { gravity = Gravity.END }
-        bottom.addView(next, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(10) })
-        card.addView(bottom)
-
-        val board = PrayerBoard(city, state.prayerMethod(city), state.hanafiAsr(city), names.map { getString(it) }, cells, nameViews, timeViews, next)
+        val board = PrayerBoard(city, state.prayerMethod(city), state.hanafiAsr(city), names.map { getString(it) }, cells, nameViews, timeViews, current, leftFor, left)
         prayerBoard = board
         showPrayerTimes(board)
         return card
     }
 
-    /** Fills the times, and marks the prayer that comes next. Runs every minute with the clock. */
+    /** Fills the times, the current prayer and the time left. Runs every minute with the clock. */
     private fun showPrayerTimes(board: PrayerBoard) {
         val now = ZonedDateTime.now(board.city.zoneId())
         val t = Prayer.times(board.city, now.toLocalDate(), board.method, board.hanafiAsr)
         // A launcher stays on screen for days, so the times follow the date without a rebuild.
         val all = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha)
         all.forEachIndexed { index, value -> board.times[index].text = value }
-        val next = Prayer.next(all.filterIndexed { index, _ -> index != SUNRISE }, now.hour * 60 + now.minute)
+        val minute = now.hour * 60 + now.minute
+        val current = Prayer.current(all, minute)
+        val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
         val nextCell = if (next.index >= SUNRISE) next.index + 1 else next.index
         board.cells.forEachIndexed { index, cell ->
-            val isNext = index == nextCell
-            cell.background = if (isNext) look.nextPrayer() else null
-            board.names[index].setTextColor(if (isNext) Look.GOLD else Look.MUTED)
-            board.times[index].setTextColor(if (isNext) Look.GOLD else Look.IVORY)
+            val isNow = index == current
+            cell.background = if (isNow) look.nowPrayer() else null
+            board.names[index].setTextColor(if (isNow) Look.NIGHT else Look.MUTED)
+            board.names[index].typeface = if (isNow) look.bold else look.regular
+            board.times[index].setTextColor(if (isNow) Look.NIGHT else Look.IVORY)
         }
-        val name = board.titles[nextCell]
-        board.next.text = when {
-            next.minutes == 0 -> getString(R.string.next_now, name)
-            next.minutes < 60 -> getString(R.string.next_in_minutes, name, next.minutes)
-            else -> getString(R.string.next_in_hours, name, String.format(Locale.ROOT, "%d:%02d", next.minutes / 60, next.minutes % 60))
-        }
+        // Fajr ends at sunrise, so between sunrise and dhuhr no prayer time is running.
+        board.current.text = if (current == SUNRISE) getString(R.string.after_sunrise) else getString(R.string.time_of, board.titles[current])
+        board.leftFor.text = getString(R.string.left_for, board.titles[nextCell])
+        board.left.text = if (next.minutes < 60) getString(R.string.minutes, next.minutes)
+        else String.format(Locale.ROOT, "%d:%02d", next.minutes / 60, next.minutes % 60)
     }
 
     /** Mashhad first, then every other app by name. */
@@ -653,7 +673,11 @@ class HomeActivity : Activity() {
                 change(state.copy(asr = if (state.hanafiAsr(city)) HomeState.STANDARD else HomeState.HANAFI))
             }
         }
-        rows += Setting(getString(R.string.set_home), getString(R.string.set_home_do)) { offerAsHome() }
+        rows += Setting(getString(R.string.set_home), getString(R.string.set_home_do)) {
+            // The system's own screen is see-through on some boxes, so ours goes back to the plain home first.
+            backHome()
+            offerAsHome()
+        }
         return rows
     }
 
@@ -1038,7 +1062,9 @@ class HomeActivity : Activity() {
         val cells: List<LinearLayout>,
         val names: List<TextView>,
         val times: List<TextView>,
-        val next: TextView,
+        val current: TextView,
+        val leftFor: TextView,
+        val left: TextView,
     )
 
     /** The day card, and which of its two texts is showing. */

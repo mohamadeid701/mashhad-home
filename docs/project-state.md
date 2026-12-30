@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.6.0 on branch `trial/0.6.0` (0.5.1 stays on `trial/0.5.1`)
+**Version**: 0.6.1 on branch `trial/0.6.1` (0.6.0 stays on `trial/0.6.0`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -53,6 +53,11 @@
 - Religious text is built by `scripts/build-daily.py` from source collections and never typed by hand. It still needs a human review and a licence check before any public release.
 - The big clock is the box's own clock again.
 - Signed with a throwaway key here, so the earlier trial has to be removed before installing.
+
+## 0.6.1 (2026-12-30, branch `trial/0.6.1`)
+- Prayer card: the current prayer time and the time left until the next one on top, all six times below, the current one in solid gold. The mark moved from the next prayer to the current one, by the owner's word.
+- The card itself takes the remote; OK opens the place picker. The button inside it is gone.
+- Owner's emulator photo of 0.6.0: real app banners show in the tiles.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

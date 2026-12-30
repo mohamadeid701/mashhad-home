@@ -45,8 +45,8 @@ class Look(context: Context) {
     /** An app tile keeps its picture visible, so focus is a gold frame instead of a gold fill. */
     fun tile(focused: Boolean) = if (focused) shape(14, TILE_FOCUSED, 2, GOLD) else shape(14, GLASS, 1, HAIRLINE)
 
-    /** The prayer that comes next. */
-    fun nextPrayer() = shape(10, alpha(GOLD, 0x26), 1, alpha(GOLD, 0x80))
+    /** The prayer time we are in now: solid gold, so it is read from across the room. */
+    fun nowPrayer() = shape(10, GOLD, 0, 0)
 
     fun bar() = shape(2, GOLD, 0, 0)
 

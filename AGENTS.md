@@ -26,8 +26,8 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.6.0` (version 0.6.0), not merged to main. Read docs/TRIAL-0.6.0.md first.
-`trial/0.5.1` remains the previous trial.
+Phase 1 trial is on branch `trial/0.6.1` (version 0.6.1), not merged to main. Read docs/TRIAL-0.6.0.md and docs/TRIAL-0.6.1.md first.
+`trial/0.6.0` remains the previous trial.
 - Looks: the Mashhad look (navy, gold, cinema backdrop) is the default, and the Ramadan look in four colours is a choice in settings. Both live in `Palette.kt`, `Look.kt` and `Ramadan.kt`. Palette ids are saved on devices: never rename one.
 - Mashhad is the first tile of the app row. Prefer the saved edition, then Google Play (`com.mashhadmax.tv.play`), then the site edition (`com.mashhadmax.tv`). The owner set this order on 2026-12-30.
 - Religious text (ayat, hadith, adhkar) is never typed or edited by hand. Change `scripts/hadith-candidates.txt` or the ayah list in `scripts/build-daily.py` and rebuild the file. Quran text is copied verbatim, marks included.

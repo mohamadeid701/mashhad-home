@@ -171,6 +171,34 @@ object Prayer {
         }
         return best
     }
+
+    /**
+     * Which of [times] ("HH:mm", in day order) began most recently. Before fajr that is isha, from last night.
+     * The minute a time begins, it is already the current one.
+     */
+    fun current(times: List<String>, nowMinutes: Int): Int {
+        var best = 0
+        var since = Int.MAX_VALUE
+        times.forEachIndexed { index, value ->
+            val passed = (nowMinutes - minutesOf(value)).mod(24 * 60)
+            if (passed < since) {
+                since = passed
+                best = index
+            }
+        }
+        return best
+    }
+
+    /** The prayer after now, never the one beginning this very minute: that one is the current prayer. */
+    fun upcoming(prayers: List<String>, nowMinutes: Int): Next {
+        val next = next(prayers, (nowMinutes + 1).mod(24 * 60))
+        return Next(next.index, next.minutes + 1)
+    }
+
+    private fun minutesOf(value: String): Int {
+        val parts = value.split(":")
+        return parts[0].toInt() * 60 + parts[1].toInt()
+    }
 }
 
 internal fun minutesApart(a: String, b: String): Int {

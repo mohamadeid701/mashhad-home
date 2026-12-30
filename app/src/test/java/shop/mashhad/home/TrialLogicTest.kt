@@ -228,4 +228,26 @@ class TrialLogicTest {
         assertTrue(!old.clock12 && old.hijriShift == 0 && old.showDaily)
         assertEquals(1, HomeState.decode("1\n1\n\n\n\n\n\n\n1\n0\n9\n1").hijriShift)
     }
+
+    @Test
+    fun theCurrentPrayerIsTheOneThatBeganLast() {
+        val day = listOf("05:37", "06:58", "12:24", "15:28", "17:49", "19:19")
+        assertEquals(0, Prayer.current(day, 5 * 60 + 37))
+        assertEquals(0, Prayer.current(day, 6 * 60 + 57))
+        // After sunrise fajr is over.
+        assertEquals(1, Prayer.current(day, 9 * 60))
+        assertEquals(2, Prayer.current(day, 12 * 60 + 24))
+        assertEquals(5, Prayer.current(day, 23 * 60))
+        // After midnight it is still isha, until fajr.
+        assertEquals(5, Prayer.current(day, 3 * 60))
+    }
+
+    @Test
+    fun theTimeLeftCountsToThePrayerAfterTheCurrentOne() {
+        val prayers = listOf("05:37", "12:24", "15:28", "17:49", "19:19")
+        assertEquals(Prayer.Next(1, 4 * 60 + 24), Prayer.upcoming(prayers, 8 * 60))
+        // At dhuhr itself the count is to asr, not zero.
+        assertEquals(Prayer.Next(2, 184), Prayer.upcoming(prayers, 12 * 60 + 24))
+        assertEquals(Prayer.Next(0, 5 * 60 + 37 + 60), Prayer.upcoming(prayers, 23 * 60))
+    }
 }
