@@ -26,8 +26,8 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.7.0` (version 0.7.0), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.0.md first.
-`trial/0.6.5` remains the previous trial.
+Phase 1 trial is on branch `trial/0.7.1` (version 0.7.1), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.1.md first.
+`trial/0.7.0` remains the previous trial.
 - The app must run from Android 5.0 (minSdk 21) up, weak boxes and satellite receivers included (owner, 2026-12-30). Guard any call newer than API 21, load fonts through `Look.font`, and keep lint free of NewApi.
 - Google TV refuses another home app (seen on the owner's emulator). The launcher opens itself after boot once the user grants "appear over other apps". Catching the Home button needs an accessibility service: not built, the owner decides.
 - The owner does not read English. Any system screen we open in English gets an Arabic guide behind it.

@@ -289,4 +289,12 @@ class TrialLogicTest {
         assertEquals(state, HomeState.decode(state.encode()))
         assertEquals("", HomeState.decode("1\n1\nmakkah").startPackage)
     }
+
+    @Test
+    fun weatherIsAskedAgainSoonAfterTheFirstFailures() {
+        assertEquals(Weather.RETRY_AFTER, Weather.retryAfter(0))
+        assertEquals(Weather.QUICK_RETRY, Weather.retryAfter(1))
+        assertEquals(Weather.QUICK_RETRY, Weather.retryAfter(5))
+        assertEquals(Weather.RETRY_AFTER, Weather.retryAfter(6))
+    }
 }

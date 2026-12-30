@@ -28,8 +28,16 @@ class HomeStore(context: Context) {
         sp.edit().putLong(BOOT, id).apply()
     }
 
+    /** Whether the first-run question about opening with the box was already asked. */
+    fun asked(): Boolean = sp.getBoolean(ASKED, false)
+
+    fun saveAsked() {
+        sp.edit().putBoolean(ASKED, true).apply()
+    }
+
     private companion object {
         const val KEY = "state"
+        const val ASKED = "asked-open-at-boot"
         const val BOOT = "boot"
         const val WEATHER = "weather"
     }

@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.7.0 on branch `trial/0.7.0` (0.6.5 stays on `trial/0.6.5`)
+**Version**: 0.7.1 on branch `trial/0.7.1` (0.7.0 stays on `trial/0.7.0`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -80,6 +80,12 @@
 - minSdk 26 -> 21, with core library desugaring for java.time, fonts copied out of the APK on old Android, and an arithmetic Hijri fallback.
 - «ابدأ على»: an app the box opens once after each start (a receiver's satellite channels). Off by default.
 - Screens run without a crash against Android 5.0, 6.0, 7.1, 9 and 14 classes in Robolectric. Not yet on a real old device, and desugared java.time is unproven there.
+
+## 0.7.1 (2026-12-30, branch `trial/0.7.1`)
+- The app chat tested 0.6.5 on the owner's Google TV emulator: after a reboot the launcher opened itself and stayed. Its notes are applied here, each checked in code first.
+- Boot: opens after one second, looks again at 6, 12 and 25 seconds, stops at the first key press.
+- TV inputs through Android's TV framework, as a tile and in «ابدأ على». Unseen on a device with inputs.
+- Open: power-off from the remote (untested), and an accessibility service for the Home button (owner decides).
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

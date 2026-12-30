@@ -9,6 +9,10 @@ object MaxCatalog {
     const val PLAY = "com.mashhadmax.tv.play"
     const val DOWNLOADER = "com.mashhadmax.tv"
     const val ACTIVITY = "com.mashhadmax.tv.MainActivity"
+    /** The way in for a box with no browser: the Downloader app, with the code of mashhadmax.com/tv (owner, 2026-12-12). */
+    const val DOWNLOADER_APP = "com.esaba.downloader"
+    const val DOWNLOADER_CODE = "8733861"
+    const val SITE = "mashhadmax.com/tv"
     const val OFFICIAL_INDEX = "https://mashhadmax.com/download/max/latest.json"
 
     data class Edition(val packageName: String, val title: String)

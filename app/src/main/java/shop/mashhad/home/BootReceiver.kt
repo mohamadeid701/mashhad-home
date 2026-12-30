@@ -3,28 +3,38 @@ package shop.mashhad.home
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 
 /**
  * Opens مشهد هوم after the box boots.
  * A normal app cannot force the manufacturer launcher to stay unset.
  * On Android 10 and later the start is allowed only once the user has turned on
  * «الفتح مع تشغيل البوكس» in settings (the "appear over other apps" permission).
- * The box's own home screen starts first, so ours follows it a moment later.
+ *
+ * It opens early, so the box's own home screen shows as briefly as possible. A slow box may bring that
+ * screen up later and cover ours, so it looks again a few times and reopens if ours is not in front.
+ * It stops as soon as the user presses anything: the user is never fought over the screen.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         if (action != Intent.ACTION_BOOT_COMPLETED && action != QUICKBOOT && action != HTC_QUICKBOOT) return
-        val home = Intent(context, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val app = context.applicationContext
+        HomeActivity.userActed = false
+        // Held open until the last look: once released, Android may freeze the app while it is covered.
         val pending = goAsync()
-        // The box's own home screen comes up right after boot and would cover ours. Wait for it, then open.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            open(context, home)
-            pending.finish()
-        }, WAIT)
+        val handler = Handler(Looper.getMainLooper())
+        LOOKS.forEachIndexed { index, at ->
+            handler.postDelayed({
+                if (!HomeActivity.userActed && !HomeActivity.inFront) open(app)
+                if (index == LOOKS.lastIndex) pending.finish()
+            }, at)
+        }
     }
 
-    private fun open(context: Context, home: Intent) {
+    private fun open(context: Context) {
+        val home = Intent(context, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             context.startActivity(home)
         } catch (_: RuntimeException) {
@@ -33,7 +43,8 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     private companion object {
-        const val WAIT = 6_000L
+        /** Milliseconds after the boot signal. The last one stays well under the half minute Android allows. */
+        val LOOKS = longArrayOf(1_000L, 6_000L, 12_000L, 25_000L)
         const val QUICKBOOT = "android.intent.action.QUICKBOOT_POWERON"
         const val HTC_QUICKBOOT = "com.htc.intent.action.QUICKBOOT_POWERON"
     }

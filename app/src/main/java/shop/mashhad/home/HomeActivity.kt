@@ -54,6 +54,7 @@ class HomeActivity : Activity() {
     private var prayerBoard: PrayerBoard? = null
     private var weatherBoard: WeatherBoard? = null
     private var weatherAsked = 0L
+    private var weatherFails = 0
     private var overlay: View? = null
     private var homeGuide: View? = null
     private var overlayBack: (() -> Unit)? = null
@@ -67,6 +68,11 @@ class HomeActivity : Activity() {
         override fun run() {
             val now = Date()
             val state = store.load()
+            // A formatter keeps the time zone it was made with, and this screen stays open for days.
+            val zone = java.util.TimeZone.getDefault()
+            clock24.timeZone = zone
+            clock12.timeZone = zone
+            dateFormat.timeZone = zone
             // The big clock is the box's own clock. The prayer card names its city itself.
             clockView?.text = (if (state.clock12) clock12 else clock24).format(now)
             dateView?.text = dateFormat.format(now)
@@ -76,6 +82,11 @@ class HomeActivity : Activity() {
             val delay = 60_000L - (now.time % 60_000L)
             handler.postDelayed(this, delay.coerceIn(1_000L, 60_000L))
         }
+    }
+
+    /** A box with no clock battery gets its time from the network after it starts: show it at once, not a minute later. */
+    private val clockChanged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent?) = startClock()
     }
 
     /** Every 20 seconds the arch moves to the next dhikr, and the day card turns between ayah and hadith. */
@@ -130,11 +141,18 @@ class HomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        inFront = true
+        val changes = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(clockChanged, changes, RECEIVER_NOT_EXPORTED) else registerReceiver(clockChanged, changes)
         // Back from the system's home-app screen: the guide behind it has done its work.
         homeGuide?.let { root.removeView(it) }
         homeGuide = null
         if (overlay == null) refreshHome()
         openStartApp()
+        askOpenAtBoot()
         startClock()
         moveLanterns()
         handler.removeCallbacks(turn)
@@ -142,6 +160,11 @@ class HomeActivity : Activity() {
     }
 
     override fun onPause() {
+        inFront = false
+        try {
+            unregisterReceiver(clockChanged)
+        } catch (_: IllegalArgumentException) {
+        }
         handler.removeCallbacks(tick)
         handler.removeCallbacks(turn)
         lanterns.forEach { it.stop() }
@@ -159,7 +182,60 @@ class HomeActivity : Activity() {
         store.saveBoot(boot)
         val wanted = store.load().startPackage
         if (wanted.isEmpty() || android.os.SystemClock.elapsedRealtime() > START_WINDOW) return
-        AppList.load(this).firstOrNull { it.packageName == wanted }?.let { launchApp(it) }
+        openChosen(wanted)
+    }
+
+    /** Opens what «ابدأ على» holds: an app, or one of the device's TV inputs. */
+    private fun openChosen(wanted: String) {
+        if (wanted.startsWith(TvInputs.PREFIX)) {
+            TvInputs.list(this).firstOrNull { TvInputs.PREFIX + it.id == wanted }?.let { openInput(it) }
+        } else {
+            AppList.load(this).firstOrNull { it.packageName == wanted }?.let { launchApp(it) }
+        }
+    }
+
+    private fun openInput(input: TvInputs.Input) {
+        try {
+            startActivity(TvInputs.intent(input))
+        } catch (_: RuntimeException) {
+            Toast.makeText(this, getString(R.string.open_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** HDMI, AV and tuner, where the device has them. */
+    private fun openInputs() {
+        val rows = TvInputs.list(this).map { input -> input.label to { openInput(input) } }
+        showList(getString(R.string.inputs), rows, back = ::backHome)
+    }
+
+    /**
+     * Asked once, the first time the app opens: a user should not have to find this in settings.
+     * Not asked where it is not needed: before Android 6, already allowed, or already the home screen.
+     */
+    private fun askOpenAtBoot() {
+        if (store.asked() || overlay != null) return
+        store.saveAsked()
+        if (android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this) || isHomeScreen()) return
+        showList(
+            getString(R.string.ask_boot),
+            listOf(
+                getString(R.string.ask_boot_yes) to {
+                    backHome()
+                    offerOpenAtBoot()
+                },
+                getString(R.string.ask_boot_later) to { backHome() },
+            ),
+            back = ::backHome,
+        )
+    }
+
+    /** Whether the box has accepted this app as its home screen. */
+    private fun isHomeScreen(): Boolean = try {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        @Suppress("DEPRECATION")
+        packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    } catch (_: RuntimeException) {
+        false
     }
 
     /** A number that changes each time the box starts. Before Android 7 it is the start time, to the minute. */
@@ -182,7 +258,18 @@ class HomeActivity : Activity() {
         tick.run()
     }
 
+    /** The Home button while this is the home screen: close whatever is open and stand on Mashhad again. */
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent?.hasCategory(Intent.CATEGORY_HOME) != true) return
+        homeGuide?.let { root.removeView(it) }
+        homeGuide = null
+        if (overlay != null) backHome()
+        appTiles.values.firstOrNull()?.let { tile -> tile.post { tile.requestFocus() } }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        userActed = true
         reader?.let { return readerKey(it, event) }
         val back = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
         if (back) {
@@ -195,7 +282,8 @@ class HomeActivity : Activity() {
 
     /** Rebuilds only when something changed, so returning from an app keeps the remote where it was. */
     private fun refreshHome() {
-        if (homeKey() != shownKey) showHome()
+        val key = homeKey()
+        if (key != shownKey) showHome(key)
     }
 
     /** Everything the home screen is built from: choices, the day, and installed apps. */
@@ -205,8 +293,8 @@ class HomeActivity : Activity() {
         return listOf(state.encode(), day, LocalDate.now(), installedMax(), AppList.fingerprint(this)).joinToString("\n")
     }
 
-    private fun showHome() {
-        shownKey = homeKey()
+    private fun showHome(key: String = homeKey()) {
+        shownKey = key
         val focused = home.findFocus()
         val focusedApp = appTiles.entries.firstOrNull { it.value === focused }?.key
         appTiles.clear()
@@ -228,7 +316,7 @@ class HomeActivity : Activity() {
         // The top line is the clock and the date only. The two buttons stay, small, in the corner,
         // so the cards below get the room (owner, 2026-12-30). The app's name is not shown here.
         val settings = textButton(getString(R.string.settings), small = true) { openSettings(0) }.apply { tag = TAG_SETTINGS }
-        val adhkar = textButton(getString(R.string.adhkar), small = true) { openAdhkar() }
+        val adhkar = textButton(getString(R.string.adhkar), small = true) { openAdhkar(0) }
         val header = row().apply { gravity = Gravity.CENTER_VERTICAL }
         clockView = label("--:--", 46f, Look.GOLD, true)
         header.addView(clockView)
@@ -375,7 +463,8 @@ class HomeActivity : Activity() {
             card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
             return card
         }
-        top.addView(label(listOfNotNull(country?.name, city.name).joinToString(" · "), 13f, Look.GOLD, false))
+        val place = label("", 13f, Look.GOLD, false)
+        top.addView(place)
 
         // Now, on the right: the prayer time we are in. On the left: the time left until the next one.
         val now = row().apply { gravity = Gravity.CENTER_VERTICAL }
@@ -412,7 +501,7 @@ class HomeActivity : Activity() {
         }
         card.addView(table, LinearLayout.LayoutParams(MATCH, dp(54)))
 
-        val board = PrayerBoard(city, state.prayerMethod(city), state.hanafiAsr(city), names.map { getString(it) }, cells, nameViews, timeViews, current, leftFor, left)
+        val board = PrayerBoard(city, state.prayerMethod(city), state.hanafiAsr(city), names.map { getString(it) }, cells, nameViews, timeViews, current, leftFor, left, place, listOfNotNull(country?.name, city.name).joinToString(" · "))
         prayerBoard = board
         showPrayerTimes(board)
         return card
@@ -441,7 +530,7 @@ class HomeActivity : Activity() {
             board.box.visibility = View.VISIBLE
         }
         val fresh = reading != null && now - reading.atMillis < Weather.FRESH_FOR
-        if (fresh || now - weatherAsked < Weather.RETRY_AFTER) return
+        if (fresh || now - weatherAsked < Weather.retryAfter(weatherFails)) return
         weatherAsked = now
         Thread {
             val got = try {
@@ -456,9 +545,14 @@ class HomeActivity : Activity() {
             } catch (_: Exception) {
                 null
             }
-            if (got != null) runOnUiThread {
-                store.saveWeather(got)
-                showWeather()
+            runOnUiThread {
+                if (got == null) {
+                    weatherFails++
+                } else {
+                    weatherFails = 0
+                    store.saveWeather(got)
+                    showWeather()
+                }
             }
         }.start()
     }
@@ -470,6 +564,9 @@ class HomeActivity : Activity() {
         // A launcher stays on screen for days, so the times follow the date without a rebuild.
         val all = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha)
         all.forEachIndexed { index, value -> board.times[index].text = value }
+        // The big clock is the box's own. When the city keeps another time, the card says whose times these are.
+        val elsewhere = now.offset.totalSeconds * 1000 != java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
+        board.place.text = if (elsewhere) getString(R.string.by_time_of, board.city.name) else board.placeName
         val minute = now.hour * 60 + now.minute
         val current = Prayer.current(all, minute)
         val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
@@ -508,6 +605,12 @@ class HomeActivity : Activity() {
         }
         appTiles[mashhad ?: "mashhad-download"] = first
         strip.addView(first, LinearLayout.LayoutParams(dp(150), dp(118)))
+        // A TV set or a receiver that tells Android about its sockets and tuner gets one tile for them.
+        if (TvInputs.list(this).isNotEmpty()) {
+            val tile = appTile(getString(R.string.inputs), null, getDrawable(android.R.drawable.ic_menu_slideshow), false) { openInputs() }
+            appTiles["tv-inputs"] = tile
+            strip.addView(tile, LinearLayout.LayoutParams(dp(150), dp(118)).apply { marginStart = dp(12) })
+        }
         others.forEach { app ->
             val tile = appTile(app.label, app.banner, app.icon, false) { launchApp(app) }
             appTiles[app.packageName] = tile
@@ -593,19 +696,27 @@ class HomeActivity : Activity() {
     private fun openStartApps(back: () -> Unit, done: () -> Unit) {
         val apps = AppList.load(this).filterNot { it.packageName in OWN_PACKAGES }
         val sorted = apps.filter { AppList.looksLikeLiveTv(it.packageName, it.label) } + apps.filterNot { AppList.looksLikeLiveTv(it.packageName, it.label) }
+        // The device's own TV inputs come first, then apps that look like live TV, then the rest.
+        val inputs = TvInputs.list(this)
         val rows = listOf<Pair<String, () -> Unit>>(
             getString(R.string.start_home) to {
                 store.save(store.load().copy(startPackage = ""))
                 done()
             },
-        ) + sorted.map { app ->
+        ) + inputs.map { input ->
+            input.label to {
+                store.save(store.load().copy(startPackage = TvInputs.PREFIX + input.id))
+                done()
+            }
+        } + sorted.map { app ->
             app.label to {
                 store.save(store.load().copy(startPackage = app.packageName))
                 done()
             }
         }
         val current = store.load().startPackage
-        showList(getString(R.string.set_start), rows, startAt = sorted.indexOfFirst { it.packageName == current } + 1, back = back)
+        val at = (inputs.map { TvInputs.PREFIX + it.id } + sorted.map { it.packageName }).indexOf(current) + 1
+        showList(getString(R.string.set_start), rows, startAt = at, back = back)
     }
 
     private fun openMethods(city: City, back: () -> Unit, done: () -> Unit) {
@@ -620,12 +731,13 @@ class HomeActivity : Activity() {
         showList(getString(R.string.method), rows, back = back)
     }
 
-    private fun openAdhkar() {
-        val rows = listOf<Pair<String, () -> Unit>>(getString(R.string.today) to { openToday(::openAdhkar) }) +
-            Adhkar.groups.map { group ->
-                group.title to { openReader(group.title, group.items.map { ReaderItem(it.text, times(it.count)) }, ::openAdhkar) }
+    private fun openAdhkar(at: Int = 0) {
+        val rows = listOf<Pair<String, () -> Unit>>(getString(R.string.today) to { openToday { openAdhkar(0) } }) +
+            Adhkar.groups.mapIndexed { index, group ->
+                // Back from a group lands on that group's line, not on the first one.
+                group.title to { openReader(group.title, group.items.map { ReaderItem(it.text, times(it.count)) }) { openAdhkar(index + 1) } }
             }
-        showList(getString(R.string.adhkar), rows, back = ::backHome)
+        showList(getString(R.string.adhkar), rows, startAt = at, back = ::backHome)
     }
 
     private fun openToday(back: () -> Unit) {
@@ -666,7 +778,9 @@ class HomeActivity : Activity() {
             if (index == startAt) first = item
             list.addView(item, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
         }
-        panel.addView(scroller(list), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val scroll = scroller(list)
+        panel.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        panel.addView(more(scroll))
         // A short list is a small panel in the middle; a long one fills the height and scrolls.
         scrim.addView(panel, FrameLayout.LayoutParams(dp(600), WRAP, Gravity.CENTER).apply {
             topMargin = dp(28)
@@ -766,9 +880,31 @@ class HomeActivity : Activity() {
         if (editions.size > 1) {
             val shown = MaxCatalog.forRow(editions.map { it.packageName }, state.chosenPackage)
             val at = editions.indexOfFirst { it.packageName == shown }.coerceAtLeast(0)
-            rows += Setting(getString(R.string.set_edition), "${editions[at].title} · ${editions[at].version}") {
+            rows += Setting(getString(R.string.set_edition), "${editions[at].title} · ${ltr(editions[at].version)}") {
                 change(state.copy(chosenPackage = editions[(at + 1) % editions.size].packageName))
             }
+        }
+        val chosen = {
+            applyChange()
+            openSettings(at)
+        }
+        // The three lines about how the box starts come early: they were missed at the bottom of the list.
+        rows += Setting(getString(R.string.set_home), getString(if (isHomeScreen()) R.string.enabled_f else R.string.set_home_do)) {
+            // The system's own screen is see-through on some boxes, so ours goes back to the plain home first.
+            backHome()
+            offerAsHome()
+        }
+        val startLabel = if (state.startPackage.startsWith(TvInputs.PREFIX)) {
+            TvInputs.list(this).firstOrNull { TvInputs.PREFIX + it.id == state.startPackage }?.label
+        } else {
+            AppList.load(this).firstOrNull { it.packageName == state.startPackage }?.label
+        }
+        rows += Setting(getString(R.string.set_start), startLabel ?: getString(R.string.start_home)) { openStartApps(again, chosen) }
+        // Before Android 6 an app may always open itself, and there is nothing to allow.
+        val atBoot = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)
+        rows += Setting(getString(R.string.set_boot), getString(if (atBoot) R.string.enabled else R.string.set_home_do)) {
+            backHome()
+            offerOpenAtBoot()
         }
         rows += Setting(getString(R.string.set_clock), getString(if (state.clock12) R.string.clock_12 else R.string.clock_24)) {
             change(state.copy(clock12 = !state.clock12))
@@ -791,29 +927,12 @@ class HomeActivity : Activity() {
             change(state.copy(showPrayer = !state.showPrayer))
         }
         val place = listOfNotNull(country?.name, city?.name).joinToString(" · ").ifEmpty { getString(R.string.not_chosen) }
-        val chosen = {
-            applyChange()
-            openSettings(at)
-        }
         rows += Setting(getString(R.string.set_place), place) { openCountries(again, chosen) }
         if (city != null) {
             rows += Setting(getString(R.string.method), state.prayerMethod(city).title) { openMethods(city, again, chosen) }
             rows += Setting(getString(R.string.asr), getString(if (state.hanafiAsr(city)) R.string.asr_hanafi else R.string.asr_standard)) {
                 change(state.copy(asr = if (state.hanafiAsr(city)) HomeState.STANDARD else HomeState.HANAFI))
             }
-        }
-        rows += Setting(getString(R.string.set_home), getString(R.string.set_home_do)) {
-            // The system's own screen is see-through on some boxes, so ours goes back to the plain home first.
-            backHome()
-            offerAsHome()
-        }
-        val startApp = AppList.load(this).firstOrNull { it.packageName == state.startPackage }
-        rows += Setting(getString(R.string.set_start), startApp?.label ?: getString(R.string.start_home)) { openStartApps(again, chosen) }
-        // Before Android 6 an app may always open itself, and there is nothing to allow.
-        val atBoot = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)
-        rows += Setting(getString(R.string.set_boot), getString(if (atBoot) R.string.enabled else R.string.set_home_do)) {
-            backHome()
-            offerOpenAtBoot()
         }
         return rows
     }
@@ -864,9 +983,11 @@ class HomeActivity : Activity() {
             if (index == at.coerceIn(0, rows.lastIndex)) target = item
             list.addView(item, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
         }
-        panel.addView(scroller(list), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val scroll = scroller(list)
+        panel.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        panel.addView(more(scroll))
         panel.addView(gap(6))
-        panel.addView(label("${getString(R.string.app_name)} · ${getString(R.string.version_label, versionName())}", 12f, Look.MUTED, false))
+        panel.addView(label("${getString(R.string.app_name)} · ${getString(R.string.version_label, ltr(versionName()))}", 12f, Look.MUTED, false))
         layer.addView(panel, FrameLayout.LayoutParams(w - left - pw - dp(52), MATCH, Gravity.RIGHT).apply {
             rightMargin = dp(24)
             topMargin = dp(28)
@@ -1003,32 +1124,45 @@ class HomeActivity : Activity() {
         }
     }
 
+    /**
+     * Opens the official Mashhad file from the site. Most boxes have no browser to open it with, and some have
+     * no network at that moment, so the other way in is then shown: the Downloader app and its code.
+     */
     private fun downloadOfficial() {
         Toast.makeText(this, getString(R.string.download_starting), Toast.LENGTH_SHORT).show()
         Thread {
             val url = try {
                 val conn = java.net.URL(MaxCatalog.OFFICIAL_INDEX).openConnection() as java.net.HttpURLConnection
-                conn.connectTimeout = 8000
-                conn.readTimeout = 8000
-                conn.setRequestProperty("Accept", "application/json")
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
-                MaxCatalog.officialApkUrl(body)
+                try {
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 8000
+                    conn.setRequestProperty("Accept", "application/json")
+                    MaxCatalog.officialApkUrl(conn.inputStream.bufferedReader().use { it.readText() })
+                } finally {
+                    conn.disconnect()
+                }
             } catch (_: Exception) {
                 null
             }
             runOnUiThread {
-                if (url == null) {
-                    Toast.makeText(this, getString(R.string.download_failed), Toast.LENGTH_LONG).show()
-                } else {
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(this, getString(R.string.download_failed), Toast.LENGTH_LONG).show()
-                    }
+                val opened = url != null && try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    true
+                } catch (_: RuntimeException) {
+                    false
                 }
+                if (!opened) showDownloadHelp()
             }
         }.start()
+    }
+
+    private fun showDownloadHelp() {
+        val downloader = AppList.load(this).firstOrNull { it.packageName == MaxCatalog.DOWNLOADER_APP }
+        val rows = ArrayList<Pair<String, () -> Unit>>()
+        if (downloader != null) rows += getString(R.string.get_open_downloader) to { launchApp(downloader) }
+        rows += getString(R.string.get_code, ltr(MaxCatalog.DOWNLOADER_CODE)) to { downloader?.let { launchApp(it) } ?: Unit }
+        rows += getString(R.string.get_site, ltr(MaxCatalog.SITE)) to { backHome() }
+        showList(getString(R.string.get_mashhad), rows, back = ::backHome)
     }
 
     /** The app may have been removed or disabled since the row was built. */
@@ -1059,6 +1193,9 @@ class HomeActivity : Activity() {
             }
         }
     }
+
+    /** A version such as 1.3.19-play keeps its own left-to-right order inside an Arabic line. */
+    private fun ltr(text: String) = "\u2066$text\u2069"
 
     private fun versionName(): String = try {
         @Suppress("DEPRECATION")
@@ -1207,6 +1344,16 @@ class HomeActivity : Activity() {
         addView(child)
     }
 
+    /** «المزيد ↓» under a list, shown only while there are lines below the last one in view. */
+    private fun more(scroll: ScrollView): TextView {
+        val hint = label(getString(R.string.more), 12f, Look.GOLD, true).apply { visibility = View.INVISIBLE }
+        val update = { hint.visibility = if (scroll.canScrollVertically(1)) View.VISIBLE else View.INVISIBLE }
+        // Before Android 6 a list cannot say when it scrolls, so there the hint follows the layout only.
+        if (android.os.Build.VERSION.SDK_INT >= 23) scroll.setOnScrollChangeListener { _, _, _, _, _ -> update() }
+        scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> update() }
+        return hint
+    }
+
     /** Ayat, hadith and adhkar: the naskh face, with room for its marks above and below the line. */
     private fun scripture(sizeSp: Float, lines: Int) = TextView(this).apply {
         typeface = look.naskh
@@ -1269,6 +1416,8 @@ class HomeActivity : Activity() {
         val current: TextView,
         val leftFor: TextView,
         val left: TextView,
+        val place: TextView,
+        val placeName: String,
     )
 
     private class WeatherBoard(val box: View, val degrees: TextView, val sky: TextView, val place: TextView)
@@ -1297,6 +1446,11 @@ class HomeActivity : Activity() {
     companion object {
         /** The release id and the trial id: the launcher never lists itself or its other build. */
         private val OWN_PACKAGES = setOf("shop.mashhad.home", "shop.mashhad.home.test")
+        /** True while this screen is the one the user sees. The boot receiver reads it. */
+        @Volatile var inFront = false
+
+        /** True once any button was pressed since the box started. From then on nothing reopens by itself. */
+        @Volatile var userActed = false
         const val TAG_CARD_BUTTON = "card-button"
         const val TAG_APP = "app-tile"
         const val TAG_SETTINGS = "settings"

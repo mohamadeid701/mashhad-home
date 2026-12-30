@@ -19,6 +19,12 @@ object Weather {
     const val SHOWN_FOR = 6 * 60 * 60_000L
     const val RETRY_AFTER = 10 * 60_000L
 
+    /** Right after the box starts the network is often not up yet, so the first failures are retried soon. */
+    const val QUICK_RETRY = 60_000L
+    const val QUICK_TRIES = 5
+
+    fun retryAfter(failures: Int): Long = if (failures in 1..QUICK_TRIES) QUICK_RETRY else RETRY_AFTER
+
     fun url(city: City): String = String.format(
         Locale.ROOT,
         "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code",

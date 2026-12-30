@@ -88,6 +88,16 @@
     <string name="guide_3">3. اضغط رجوع</string>
     <string name="guide_note">الكتابة الإنجليزية شرح من النظام نفسه، وليست خطأ.</string>
     <string name="guide_limit">بعض الأجهزة لا تسمح بتغيير الشاشة الرئيسية، فتعود إلى شاشتها بعد إعادة التشغيل.</string>
+    <string name="inputs">مداخل التلفزيون</string>
+    <string name="more">المزيد ↓</string>
+    <string name="enabled_f">مفعّلة</string>
+    <string name="by_time_of">بتوقيت %1$s</string>
+    <string name="ask_boot">هل تريد أن يفتح مشهد هوم مع تشغيل البوكس؟</string>
+    <string name="ask_boot_yes">نعم، اضبطه الآن</string>
+    <string name="ask_boot_later">لاحقاً، من الإعدادات</string>
+    <string name="get_open_downloader">افتح تطبيق Downloader</string>
+    <string name="get_code">في Downloader اكتب الرقم %1$s</string>
+    <string name="get_site">أو من متصفح أي جهاز: %1$s</string>
     <string name="set_start">ابدأ على</string>
     <string name="start_home">الشاشة الرئيسية</string>
     <string name="set_boot">الفتح مع تشغيل البوكس</string>

@@ -16,7 +16,23 @@ data class Launchable(
 )
 
 object AppList {
+    private var cachedFor: String? = null
+    private var cached: List<Launchable> = emptyList()
+
+    /**
+     * The apps with their pictures. Loading the pictures is the slow part on a weak box, so the list is
+     * kept until an app is installed, removed or updated.
+     */
     fun load(context: Context): List<Launchable> {
+        val key = fingerprint(context)
+        if (key != cachedFor) {
+            cached = read(context)
+            cachedFor = key
+        }
+        return cached
+    }
+
+    private fun read(context: Context): List<Launchable> {
         val pm = context.packageManager
         return find(pm).map { (pkg, pair) ->
             val (info, category) = pair
