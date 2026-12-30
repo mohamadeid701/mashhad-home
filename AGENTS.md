@@ -26,8 +26,9 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.6.3` (version 0.6.3), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.6.3.md first.
-`trial/0.6.2` remains the previous trial.
+Phase 1 trial is on branch `trial/0.6.4` (version 0.6.4), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.6.4.md first.
+`trial/0.6.3` remains the previous trial.
+- Google TV refuses another home app (seen on the owner's emulator). The launcher opens itself after boot once the user grants "appear over other apps". Catching the Home button needs an accessibility service: not built, the owner decides.
 - The owner does not read English. Any system screen we open in English gets an Arabic guide behind it.
 - The home screen does not show the app's name (owner, 2026-12-30). The top line is clock, dates, weather, and two small buttons.
 - Weather asks open-meteo.com directly, for the trial only. Do not ship it to the public before the owner decides the source (docs/TRIAL-0.6.2.md).

@@ -87,6 +87,14 @@
     <string name="guide_3">3. اضغط رجوع</string>
     <string name="guide_note">الكتابة الإنجليزية شرح من النظام نفسه، وليست خطأ.</string>
     <string name="guide_limit">بعض الأجهزة لا تسمح بتغيير الشاشة الرئيسية، فتعود إلى شاشتها بعد إعادة التشغيل.</string>
+    <string name="set_boot">الفتح مع تشغيل البوكس</string>
+    <string name="enabled">مفعّل</string>
+    <string name="boot_title">افتح مشهد هوم مع تشغيل البوكس</string>
+    <string name="boot_1">1. اختر «مشهد هوم» إن ظهرت قائمة تطبيقات</string>
+    <string name="boot_2">2. فعّل السماح (Allow) بالضغط على موافق</string>
+    <string name="boot_3">3. اضغط رجوع حتى تعود إلى هنا</string>
+    <string name="boot_limit">هذا الإذن يسمح لمشهد هوم أن يفتح نفسه بعد تشغيل البوكس، ولا يُستعمل لشيء آخر.</string>
+    <string name="boot_hint">من إعدادات البوكس: التطبيقات ← أذونات خاصة ← الظهور فوق التطبيقات ← مشهد هوم</string>
     <string name="make_home">اجعلها الشاشة الرئيسية</string>
     <string name="make_home_hint">اضغط زر Home في الريموت واختر مشهد هوم</string>
 </resources>

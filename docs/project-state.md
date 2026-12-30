@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.6.3 on branch `trial/0.6.3` (0.6.2 stays on `trial/0.6.2`)
+**Version**: 0.6.4 on branch `trial/0.6.4` (0.6.3 stays on `trial/0.6.3`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -67,6 +67,11 @@
 ## 0.6.3 (2026-12-30, branch `trial/0.6.3`)
 - Seen on the owner's emulator with 0.6.2: live weather works (8°, light rain, Berlin).
 - The system's "Default home app" screen is see-through and in English; the owner took its description line for an error. We now go dark behind it and show the steps in Arabic.
+
+## 0.6.4 (2026-12-30, branch `trial/0.6.4`)
+- Owner's video of 0.6.3: the emulator is Google TV and takes the home app choice back by itself. Not our bug.
+- New setting «الفتح مع تشغيل البوكس»: the overlay permission, so `BootReceiver` may open the launcher six seconds after boot. Not yet seen on a device.
+- The Home button still opens Google TV. An accessibility service would catch it; the owner has not decided.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

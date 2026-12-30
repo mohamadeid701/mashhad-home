@@ -755,6 +755,11 @@ class HomeActivity : Activity() {
             backHome()
             offerAsHome()
         }
+        val atBoot = android.provider.Settings.canDrawOverlays(this)
+        rows += Setting(getString(R.string.set_boot), getString(if (atBoot) R.string.enabled else R.string.set_home_do)) {
+            backHome()
+            offerOpenAtBoot()
+        }
         return rows
     }
 
@@ -861,9 +866,8 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * Opens the system's own screen for choosing the home app. That screen is in English and see-through
-     * on some boxes, so ours goes dark behind it and says in Arabic what to press. The system list is on
-     * the left, so the steps stand on the right.
+     * Opens the system's own screen for choosing the home app. Some boxes refuse the choice and go back
+     * to their own home screen; for those there is [offerOpenAtBoot].
      */
     private fun offerAsHome() {
         val settings = Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -873,28 +877,62 @@ class HomeActivity : Activity() {
             Toast.makeText(this, getString(R.string.make_home_hint), Toast.LENGTH_LONG).show()
             return
         }
+        showGuide(R.string.guide_title, listOf(R.string.guide_1, R.string.guide_2, R.string.guide_3), R.string.guide_limit)
+    }
+
+    /**
+     * A box that will not let another app be its home screen still lets an app open itself after it starts,
+     * once the user allows it to appear over other apps. Android asks for that permission by name and gives
+     * nothing else with it here: the launcher draws nothing over other apps.
+     */
+    private fun offerOpenAtBoot() {
+        val uri = Uri.parse("package:$packageName")
+        val screens = listOf(
+            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, uri),
+            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri),
+        )
+        val opened = screens.any { screen ->
+            try {
+                startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
+        if (!opened) {
+            Toast.makeText(this, getString(R.string.boot_hint), Toast.LENGTH_LONG).show()
+            return
+        }
+        showGuide(R.string.boot_title, listOf(R.string.boot_1, R.string.boot_2, R.string.boot_3), R.string.boot_limit)
+    }
+
+    /**
+     * System screens are in English and see-through on some boxes, so ours goes dark behind them and says
+     * in Arabic what to press. System lists stand on the left, so the steps stand on the right, above the
+     * long line the system writes across the middle, and the last note below it.
+     */
+    private fun showGuide(title: Int, lines: List<Int>, limit: Int) {
         homeGuide?.let { root.removeView(it) }
         val guide = FrameLayout(this).apply {
             setBackgroundColor(Look.NIGHT)
             isClickable = true
         }
         val steps = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        steps.addView(heading(getString(R.string.guide_title), 22f))
+        steps.addView(heading(getString(title), 22f))
         steps.addView(gap(14))
-        listOf(R.string.guide_1, R.string.guide_2, R.string.guide_3).forEach {
+        lines.forEach {
             steps.addView(label(getString(it), 18f, Look.IVORY, false).apply { maxLines = 2 })
             steps.addView(gap(10))
         }
         steps.addView(gap(8))
         steps.addView(label(getString(R.string.guide_note), 14f, Look.GOLD, false).apply { maxLines = 2 })
-        // The system writes one long English line across the middle of the screen: the steps stay above it,
-        // and the last note below it.
         guide.addView(steps, FrameLayout.LayoutParams(dp(480), WRAP, Gravity.RIGHT or Gravity.TOP).apply {
             rightMargin = dp(48)
             topMargin = dp(56)
         })
-        val limit = label(getString(R.string.guide_limit), 13f, Look.MUTED, false).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        guide.addView(limit, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.RIGHT or Gravity.BOTTOM).apply {
+        val note = label(getString(limit), 13f, Look.MUTED, false).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        guide.addView(note, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.RIGHT or Gravity.BOTTOM).apply {
             rightMargin = dp(48)
             bottomMargin = dp(60)
         })
