@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.5.1 on branch `trial/0.5.1` (0.5.0 stays on `trial/0.5.0`)
+**Version**: 0.6.0 on branch `trial/0.6.0` (0.5.1 stays on `trial/0.5.1`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -45,6 +45,14 @@
 
 ## 0.5.1 (2026-12-27, branch `trial/0.5.1`)
 - Settings choose the colour (purple, green, navy, wine) and whether the lanterns move. Both are saved. Details in TRIAL-0.5.1.md.
+
+## 0.6.0 (2026-12-30, branch `trial/0.6.0`)
+- Owner: Mashhad identity first, Ramadan as a theme. `Palette.MASHHAD` is the default look; the four Ramadan colours stay.
+- Mashhad is the first tile and the first focus. Edition order: saved, Google Play, site, lab. Not installed: a tile with the approved logo opens the official download. The old Max card code is gone.
+- New: Hijri date (Umm al-Qura, shift of a day in settings), day card (ayah and hadith), adhkar with a reader, settings with the real home screen as a live preview, 12/24 hour clock.
+- Religious text is built by `scripts/build-daily.py` from source collections and never typed by hand. It still needs a human review and a licence check before any public release.
+- The big clock is the box's own clock again.
+- Signed with a throwaway key here, so the earlier trial has to be removed before installing.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

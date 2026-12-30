@@ -6,6 +6,7 @@ package shop.mashhad.home
  * The older shop.mashhad.tv app is a different product and is not one of these three.
  */
 object MaxCatalog {
+    const val PLAY = "com.mashhadmax.tv.play"
     const val DOWNLOADER = "com.mashhadmax.tv"
     const val ACTIVITY = "com.mashhadmax.tv.MainActivity"
     const val OFFICIAL_INDEX = "https://mashhadmax.com/download/max/latest.json"
@@ -13,8 +14,9 @@ object MaxCatalog {
     data class Edition(val packageName: String, val title: String)
 
     val editions = listOf(
-        Edition("com.mashhadmax.tv", "نسخة الدونلودر"),
+        // Owner, 2026-12-30: the Google Play edition comes first when it is installed, then the site edition.
         Edition("com.mashhadmax.tv.play", "جوجل بلاي"),
+        Edition("com.mashhadmax.tv", "نسخة الموقع"),
         Edition("com.mashhadmax.tv.lab", "التجريبية"),
     )
 
@@ -23,24 +25,7 @@ object MaxCatalog {
     fun titleOf(packageName: String): String =
         editions.firstOrNull { it.packageName == packageName }?.title ?: packageName
 
-    sealed class Action {
-        data class Open(val packageName: String) : Action()
-        data object Choose : Action()
-        data object Download : Action()
-    }
-
-    fun decide(installed: List<String>, savedPackage: String): Action {
-        val present = editions.map { it.packageName }.filter { it in installed }
-        return when {
-            present.isEmpty() -> Action.Download
-            savedPackage in present -> Action.Open(savedPackage)
-            DOWNLOADER in present -> Action.Open(DOWNLOADER)
-            present.size == 1 -> Action.Open(present[0])
-            else -> Action.Choose
-        }
-    }
-
-    /** The one edition the app row shows: the saved one, else the first installed in catalog order. */
+    /** The one edition the app row shows: the saved one, else Google Play, else the site edition, else the lab one. */
     fun forRow(installed: List<String>, savedPackage: String): String? {
         val present = editions.map { it.packageName }.filter { it in installed }
         return if (savedPackage in present) savedPackage else present.firstOrNull()

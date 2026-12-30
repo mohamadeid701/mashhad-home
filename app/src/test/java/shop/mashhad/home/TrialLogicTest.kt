@@ -10,40 +10,8 @@ class TrialLogicTest {
     @Test
     fun editionsAreTheThreePackagesFromTheMaxGradleFile() {
         assertEquals(
-            listOf("com.mashhadmax.tv", "com.mashhadmax.tv.play", "com.mashhadmax.tv.lab"),
+            listOf("com.mashhadmax.tv.play", "com.mashhadmax.tv", "com.mashhadmax.tv.lab"),
             MaxCatalog.editions.map { it.packageName },
-        )
-    }
-
-    @Test
-    fun noInstalledEditionOffersTheOfficialDownload() {
-        assertTrue(MaxCatalog.decide(emptyList(), "") is MaxCatalog.Action.Download)
-    }
-
-    @Test
-    fun oneInstalledEditionOpensIt() {
-        val action = MaxCatalog.decide(listOf("com.mashhadmax.tv.play"), "")
-        assertEquals(MaxCatalog.Action.Open("com.mashhadmax.tv.play"), action)
-    }
-
-    @Test
-    fun severalEditionsAskUntilAChoiceIsSaved() {
-        val playAndLab = listOf("com.mashhadmax.tv.play", "com.mashhadmax.tv.lab")
-        assertTrue(MaxCatalog.decide(playAndLab, "") is MaxCatalog.Action.Choose)
-        assertEquals(
-            MaxCatalog.Action.Open("com.mashhadmax.tv.lab"),
-            MaxCatalog.decide(playAndLab, "com.mashhadmax.tv.lab"),
-        )
-        assertTrue(MaxCatalog.decide(playAndLab, "com.mashhadmax.tv.missing") is MaxCatalog.Action.Choose)
-    }
-
-    @Test
-    fun downloaderEditionIsPreferredUntilTheUserPicksAnother() {
-        val installed = MaxCatalog.packages.toList()
-        assertEquals(MaxCatalog.Action.Open(MaxCatalog.DOWNLOADER), MaxCatalog.decide(installed, ""))
-        assertEquals(
-            MaxCatalog.Action.Open("com.mashhadmax.tv.play"),
-            MaxCatalog.decide(installed, "com.mashhadmax.tv.play"),
         )
     }
 
@@ -86,7 +54,10 @@ class TrialLogicTest {
         assertTrue(old.lanternsMove)
         // An id this version does not know falls back instead of failing.
         assertEquals(Palette.DEFAULT, Palette.byId("blue"))
-        assertEquals(listOf("purple", "green", "navy", "wine"), Palette.entries.map { it.id })
+        assertEquals(listOf("mashhad", "purple", "green", "navy", "wine"), Palette.entries.map { it.id })
+        // A box that never chose a look opens on the Mashhad one.
+        assertEquals(Palette.MASHHAD, Palette.DEFAULT)
+        assertTrue(Palette.entries.filter { it.ramadan }.size == 4)
     }
 
     @Test
@@ -208,7 +179,53 @@ class TrialLogicTest {
         val playAndLab = listOf("com.mashhadmax.tv.lab", "com.mashhadmax.tv.play")
         assertEquals("com.mashhadmax.tv.play", MaxCatalog.forRow(playAndLab, ""))
         assertEquals("com.mashhadmax.tv.lab", MaxCatalog.forRow(playAndLab, "com.mashhadmax.tv.lab"))
-        assertEquals(MaxCatalog.DOWNLOADER, MaxCatalog.forRow(playAndLab + MaxCatalog.DOWNLOADER, "com.mashhadmax.tv.missing"))
+        // Google Play first when it is installed, then the site edition (owner, 2026-12-30).
+        assertEquals(MaxCatalog.PLAY, MaxCatalog.forRow(playAndLab + MaxCatalog.DOWNLOADER, "com.mashhadmax.tv.missing"))
+        assertEquals(MaxCatalog.DOWNLOADER, MaxCatalog.forRow(listOf("com.mashhadmax.tv.lab", MaxCatalog.DOWNLOADER), ""))
         assertEquals(null, MaxCatalog.forRow(emptyList(), "com.mashhadmax.tv"))
+    }
+
+    @Test
+    fun hijriDateFollowsUmmAlQuraAndCanBeShiftedADay() {
+        val day = LocalDate.of(2026, 12, 30)
+        assertEquals("21 رجب 1448 هـ", Hijri.format(day, 0))
+        assertEquals("22 رجب 1448 هـ", Hijri.format(day, 1))
+        assertEquals("20 رجب 1448 هـ", Hijri.format(day, -1))
+        assertEquals("1 رمضان 1448 هـ", Hijri.format(LocalDate.of(2027, 2, 8), 0))
+    }
+
+    @Test
+    fun everyDayHasAnAyahAndAHadithWithASource() {
+        assertTrue(Daily.ayat.size >= 30)
+        assertTrue(Daily.hadith.size >= 30)
+        (Daily.ayat + Daily.hadith).forEach {
+            assertTrue(it.text, it.text.length >= 8)
+            assertTrue(it.source, it.source.isNotBlank())
+        }
+        assertTrue(Daily.ayat.all { it.source.startsWith("سورة ") })
+        assertTrue(Daily.hadith.all { it.source.startsWith("رواه ") })
+        val day = LocalDate.of(2026, 12, 30)
+        assertEquals(Daily.ayahOf(day), Daily.ayahOf(day))
+        assertTrue(Daily.ayahOf(day) != Daily.ayahOf(day.plusDays(1)))
+        // A date before 1970 still lands inside the list.
+        assertTrue(Daily.hadithOf(LocalDate.of(1960, 1, 1)) in Daily.hadith)
+    }
+
+    @Test
+    fun adhkarGroupsLoadWithTheirCounts() {
+        assertEquals(listOf("أذكار الصباح والمساء", "أذكار بعد الصلاة", "أذكار النوم", "أذكار الاستيقاظ"), Adhkar.groups.map { it.title })
+        assertEquals(24, Adhkar.groups[0].items.size)
+        assertTrue(Adhkar.groups.all { group -> group.items.all { it.count >= 1 && it.text.isNotBlank() } })
+    }
+
+    @Test
+    fun newChoicesSurviveARoundTripAndOlderBoxesKeepTheirScreen() {
+        val state = HomeState(cityId = "makkah", countryId = "sa", clock12 = true, hijriShift = -1, showDaily = false)
+        assertEquals(state, HomeState.decode(state.encode()))
+        // Saved by 0.5.1: nine fields.
+        val old = HomeState.decode("1\n1\nmakkah\n\nsa\n\n\ngreen\n0")
+        assertEquals(Palette.GREEN, old.palette)
+        assertTrue(!old.clock12 && old.hijriShift == 0 && old.showDaily)
+        assertEquals(1, HomeState.decode("1\n1\n\n\n\n\n\n\n1\n0\n9\n1").hijriShift)
     }
 }

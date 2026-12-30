@@ -18,6 +18,7 @@ import java.util.Random
 /**
  * The still part of the background: night sky, stars, and domes. It is painted once into a picture,
  * so a weak box draws one bitmap and nothing else. Sizes are in dp on the 960 x 540 TV canvas.
+ * The picture is soft shapes only, so it is kept at half the screen size and stretched: a quarter of the memory.
  */
 @SuppressLint("ViewConstructor")
 class NightSky(context: Context, private val palette: Palette) : View(context) {
@@ -25,11 +26,17 @@ class NightSky(context: Context, private val palette: Palette) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
         if (w <= 0 || h <= 0) return
-        picture = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { paint(Canvas(it), w, h) }
+        val pw = (w / 2).coerceIn(1, 960)
+        val ph = (h / 2).coerceIn(1, 540)
+        picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).also { paint(Canvas(it), pw, ph) }
     }
 
+    private val stretch = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val whole = android.graphics.Rect()
+
     override fun onDraw(canvas: Canvas) {
-        picture?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        whole.set(0, 0, width, height)
+        picture?.let { canvas.drawBitmap(it, null, whole, stretch) }
     }
 
     private fun paint(canvas: Canvas, w: Int, h: Int) {

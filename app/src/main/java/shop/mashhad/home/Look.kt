@@ -5,13 +5,16 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 
 /**
- * The Ramadan look the owner chose on a trial stream: a night sky, warm gold, glass panels, hairline borders,
- * and the Cairo font. Colours come from [Palette]. Gold marks where the remote is.
+ * Shapes shared by every look: glass panels, hairline borders, the Cairo font, and gold where the remote is.
+ * Colours come from [Palette]: the Mashhad navy and gold, or one of the Ramadan colours.
  */
 class Look(context: Context) {
     private val density = context.resources.displayMetrics.density
     val regular: Typeface = context.resources.getFont(R.font.cairo_regular)
     val bold: Typeface = context.resources.getFont(R.font.cairo_bold)
+
+    /** Amiri, a naskh face that carries every mark of the Quran text. For ayat, hadith and adhkar. */
+    val naskh: Typeface = context.resources.getFont(R.font.amiri_regular)
 
     fun dp(value: Int) = (value * density).toInt()
 
@@ -26,6 +29,18 @@ class Look(context: Context) {
 
     /** A row inside a list. */
     fun row(focused: Boolean) = if (focused) shape(12, GOLD, 0, 0) else shape(12, BUTTON, 1, HAIRLINE)
+
+    /** A card the remote can stand on: glass, then a gold frame. */
+    fun card(focused: Boolean) = if (focused) shape(18, TILE_FOCUSED, 2, GOLD) else shape(18, GLASS, 1, HAIRLINE)
+
+    /** The Mashhad tile wears a thin gold line even at rest, so it reads as ours among the apps. */
+    fun ours(focused: Boolean) = if (focused) shape(14, TILE_FOCUSED, 2, GOLD) else shape(14, GLASS, 1, alpha(GOLD, 0x99))
+
+    /** The small value shown beside a setting. */
+    fun pill(focused: Boolean) = if (focused) shape(999, alpha(NIGHT, 0x33), 0, 0) else shape(999, alpha(GOLD, 0x22), 1, alpha(GOLD, 0x66))
+
+    /** The frame around the live preview in settings. */
+    fun frame() = shape(10, 0, 2, alpha(GOLD, 0xB0))
 
     /** An app tile keeps its picture visible, so focus is a gold frame instead of a gold fill. */
     fun tile(focused: Boolean) = if (focused) shape(14, TILE_FOCUSED, 2, GOLD) else shape(14, GLASS, 1, HAIRLINE)

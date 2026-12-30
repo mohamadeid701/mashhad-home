@@ -12,6 +12,11 @@ data class HomeState(
     /** Empty means the default colours. */
     val paletteId: String = "",
     val lanternsMove: Boolean = true,
+    val clock12: Boolean = false,
+    /** Days added to the Umm al-Qura date: -1, 0 or 1. */
+    val hijriShift: Int = 0,
+    /** The ayah and hadith card, or the dhikr arch in the Ramadan look. */
+    val showDaily: Boolean = true,
 ) {
     val palette: Palette get() = Palette.byId(paletteId)
 
@@ -33,6 +38,9 @@ data class HomeState(
         asr,
         paletteId,
         if (lanternsMove) "1" else "0",
+        if (clock12) "1" else "0",
+        hijriShift.toString(),
+        if (showDaily) "1" else "0",
     ).joinToString("\n")
 
     companion object {
@@ -56,6 +64,9 @@ data class HomeState(
                 asr = p.getOrNull(6).orEmpty(),
                 paletteId = p.getOrNull(7).orEmpty(),
                 lanternsMove = p.getOrNull(8) != "0",
+                clock12 = p.getOrNull(9) == "1",
+                hijriShift = (p.getOrNull(10)?.toIntOrNull() ?: 0).coerceIn(-1, 1),
+                showDaily = p.getOrNull(11) != "0",
             )
         }
     }

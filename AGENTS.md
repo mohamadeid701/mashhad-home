@@ -6,14 +6,14 @@
 3. The owner is the sole decision maker. Explain choices briefly in Arabic.
 
 ## What this is
-**مشهد هوم** is a separate, owned Android TV / Google TV launcher for the مشهد ماكس ecosystem.
+**مشهد هوم** is a separate, owned Android TV / Google TV launcher that carries the Mashhad identity and puts the Mashhad app first.
 It is not a full Android ROM and it is not the Mashhad Max streaming app.
 
 ## Rules that stay unless the owner changes them
 - Keep the launcher in this repository, separate from Mashhad Max.
-- Do not invent logos or emblems. Wordmark text only unless the owner supplies a file. The approved Mashhad logo may appear only where it stands for the Mashhad app (the Max card), from its file and unchanged.
+- Do not invent logos or emblems. Wordmark text only unless the owner supplies a file. The approved Mashhad logo may appear only where it stands for the Mashhad app (its tile), from its file and unchanged.
 - Performance on low-RAM TV boxes comes before extra features.
-- Arabic-first, RTL-friendly, dark cinematic look (navy #020816, gold #E6BC6A) unless the owner changes the palette.
+- Arabic-first, RTL-friendly. The default look is the Mashhad one (navy #020816, gold #E6BC6A); the Ramadan look is a theme beside it.
 - Free app. Do not add a paywall unless asked.
 - Ship small. One testable step at a time. New ideas go into PLAN.md as open or later, they are not built in the same step.
 - Do not copy another project's source into this repo until the license is checked and the owner agrees to that base.
@@ -26,9 +26,11 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.5.1` (version 0.5.1), not merged to main.
-`trial/0.5.0` remains the previous trial. The look is the Ramadan one: read docs/TRIAL-0.5.0.md and docs/TRIAL-0.5.1.md before changing it. Palette ids are saved on devices: never rename one. The Max card is hidden on purpose: read docs/TRIAL-0.4.2.md. The look follows the Mashhad app and lives in `Look.kt`: read docs/TRIAL-0.4.1.md before changing it.
-Read docs/TRIAL-0.4.0.md before changing prayer, and docs/TRIAL-0.3.0.md before changing boot or the Max card.
+Phase 1 trial is on branch `trial/0.6.0` (version 0.6.0), not merged to main. Read docs/TRIAL-0.6.0.md first.
+`trial/0.5.1` remains the previous trial.
+- Looks: the Mashhad look (navy, gold, cinema backdrop) is the default, and the Ramadan look in four colours is a choice in settings. Both live in `Palette.kt`, `Look.kt` and `Ramadan.kt`. Palette ids are saved on devices: never rename one.
+- Mashhad is the first tile of the app row. Prefer the saved edition, then Google Play (`com.mashhadmax.tv.play`), then the site edition (`com.mashhadmax.tv`). The owner set this order on 2026-12-30.
+- Religious text (ayat, hadith, adhkar) is never typed or edited by hand. Change `scripts/hadith-candidates.txt` or the ayah list in `scripts/build-daily.py` and rebuild the file. Quran text is copied verbatim, marks included.
+- Weather, currencies, football and recitation are the next phase and need the owner's choice of data source. Do not add them from a guess.
+Read docs/TRIAL-0.4.0.md before changing prayer, and docs/TRIAL-0.3.0.md before changing boot.
 City ids are saved on devices. Never rename one in `mashhad-cities.txt`; change `scripts/build-cities.py` and rebuild the file.
-Prefer the downloader package `com.mashhadmax.tv` when it is installed, unless the user already saved another installed edition.
-Do not add the Quran card or extra themes until the owner approves a design.
