@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.6.1 on branch `trial/0.6.1` (0.6.0 stays on `trial/0.6.0`)
+**Version**: 0.6.2 on branch `trial/0.6.2` (0.6.1 stays on `trial/0.6.1`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -58,6 +58,11 @@
 - Prayer card: the current prayer time and the time left until the next one on top, all six times below, the current one in solid gold. The mark moved from the next prayer to the current one, by the owner's word.
 - The card itself takes the remote; OK opens the place picker. The button inside it is gone.
 - Owner's emulator photo of 0.6.0: real app banners show in the tiles.
+
+## 0.6.2 (2026-12-30, branch `trial/0.6.2`)
+- Owner, by voice: no app name on the home screen; adhkar and settings stay but small; weather in the freed place.
+- Top line: clock, Gregorian and Hijri dates, weather, two small buttons. It is shorter, and the two cards are taller.
+- Weather for the prayer city from open-meteo.com, hourly, with a switch in settings. Not yet seen with a live answer: the service refused this workspace for its daily limit. Source for a public release is the owner's decision.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

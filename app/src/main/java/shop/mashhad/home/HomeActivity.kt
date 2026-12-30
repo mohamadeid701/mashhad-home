@@ -50,7 +50,10 @@ class HomeActivity : Activity() {
     private var dailyCard: DailyCard? = null
     private var clockView: TextView? = null
     private var dateView: TextView? = null
+    private var hijriView: TextView? = null
     private var prayerBoard: PrayerBoard? = null
+    private var weatherBoard: WeatherBoard? = null
+    private var weatherAsked = 0L
     private var overlay: View? = null
     private var overlayBack: (() -> Unit)? = null
     private var reader: Reader? = null
@@ -65,8 +68,10 @@ class HomeActivity : Activity() {
             val state = store.load()
             // The big clock is the box's own clock. The prayer card names its city itself.
             clockView?.text = (if (state.clock12) clock12 else clock24).format(now)
-            dateView?.text = "${dateFormat.format(now)}  ·  ${Hijri.format(LocalDate.now(), state.hijriShift)}"
+            dateView?.text = dateFormat.format(now)
+            hijriView?.text = Hijri.format(LocalDate.now(), state.hijriShift)
             prayerBoard?.let { showPrayerTimes(it) }
+            showWeather()
             val delay = 60_000L - (now.time % 60_000L)
             handler.postDelayed(this, delay.coerceIn(1_000L, 60_000L))
         }
@@ -100,8 +105,8 @@ class HomeActivity : Activity() {
         root.setBackgroundColor(Look.NIGHT)
         if (Look.palette.ramadan) {
             stage.addView(NightSky(this, Look.palette), match())
-            // The two hang in the empty stretch between the clock and the date.
-            lanterns = listOf(Lantern(this, Look.palette, 4_600L) to 522, Lantern(this, Look.palette, 5_700L) to 614).map { (lantern, x) ->
+            // The two hang in the empty stretch between the date and the two small buttons.
+            lanterns = listOf(Lantern(this, Look.palette, 4_600L) to 250, Lantern(this, Look.palette, 5_700L) to 340).map { (lantern, x) ->
                 stage.addView(lantern, FrameLayout.LayoutParams(dp(Lantern.WIDTH.toInt()), dp(Lantern.HEIGHT.toInt()), Gravity.TOP or Gravity.LEFT).apply {
                     leftMargin = dp(x - Lantern.WIDTH.toInt() / 2)
                 })
@@ -178,6 +183,7 @@ class HomeActivity : Activity() {
         val focusedApp = appTiles.entries.firstOrNull { it.value === focused }?.key
         appTiles.clear()
         prayerBoard = null
+        weatherBoard = null
         dhikr = null
         dailyCard = null
         home.removeAllViews()
@@ -191,21 +197,40 @@ class HomeActivity : Activity() {
         }
         home.addView(page, match())
 
-        val settings = textButton(getString(R.string.settings)) { openSettings(0) }.apply { tag = TAG_SETTINGS }
-        val adhkar = textButton(getString(R.string.adhkar)) { openAdhkar() }
+        // The top line is the clock and the date only. The two buttons stay, small, in the corner,
+        // so the cards below get the room (owner, 2026-12-30). The app's name is not shown here.
+        val settings = textButton(getString(R.string.settings), small = true) { openSettings(0) }.apply { tag = TAG_SETTINGS }
+        val adhkar = textButton(getString(R.string.adhkar), small = true) { openAdhkar() }
         val header = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        val titles = column()
-        titles.addView(label(getString(R.string.app_name), 27f, Look.IVORY, true))
-        dateView = label("", 14f, Look.IVORY, false)
-        titles.addView(dateView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = -dp(2) })
-        header.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
-        clockView = label("--:--", 50f, Look.GOLD, true)
+        clockView = label("--:--", 46f, Look.GOLD, true)
         header.addView(clockView)
-        header.addView(space(22))
+        dateView = label("", 15f, Look.IVORY, false)
+        hijriView = label("", 15f, Look.GOLD, false)
+        val dates = column()
+        dates.addView(dateView)
+        dates.addView(hijriView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
+        header.addView(dates, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
+        // The weather sits beside the date, behind a thin gold line, and only once there is a reading.
+        val weather = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        weather.addView(View(this).apply { setBackgroundColor(Look.alpha(Look.GOLD, 0x66)) }, LinearLayout.LayoutParams(dp(1), dp(34)))
+        val degrees = label("", 30f, Look.IVORY, true)
+        weather.addView(degrees, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
+        val sky = label("", 15f, Look.IVORY, false)
+        val place = label("", 12f, Look.MUTED, false)
+        val words = column()
+        words.addView(sky)
+        words.addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
+        weather.addView(words, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(10) })
+        weatherBoard = WeatherBoard(weather, degrees, sky, place)
+        header.addView(weather, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
+        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         header.addView(adhkar)
-        header.addView(space(10))
+        header.addView(space(8))
         header.addView(settings)
-        page.addView(header, LinearLayout.LayoutParams(MATCH, dp(78)))
+        page.addView(header, LinearLayout.LayoutParams(MATCH, dp(56)))
 
         // Right half: the text of the day. Left half: the prayer times. Either can be hidden, and keeps its half.
         val right: View? = when {
@@ -219,7 +244,7 @@ class HomeActivity : Activity() {
             cards.addView(right ?: View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
             cards.addView(left ?: View(this), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = dp(14) })
             page.addView(gap(12))
-            page.addView(cards, LinearLayout.LayoutParams(MATCH, dp(190)))
+            page.addView(cards, LinearLayout.LayoutParams(MATCH, dp(212)))
         }
 
         page.addView(gap(14))
@@ -363,6 +388,51 @@ class HomeActivity : Activity() {
         prayerBoard = board
         showPrayerTimes(board)
         return card
+    }
+
+    /**
+     * Shows the last reading for the chosen city, and asks for a new one when it is an hour old.
+     * With the weather hidden in settings, or no city chosen, the box asks nobody.
+     */
+    private fun showWeather() {
+        val board = weatherBoard ?: return
+        val state = store.load()
+        val city = Cities.byId(state.cityId)
+        if (!state.showWeather || city == null) {
+            board.box.visibility = View.GONE
+            return
+        }
+        val now = System.currentTimeMillis()
+        val reading = store.weather()?.takeIf { it.cityId == city.id && now - it.atMillis in 0..Weather.SHOWN_FOR }
+        if (reading == null) {
+            board.box.visibility = View.GONE
+        } else {
+            board.degrees.text = String.format(Locale.ROOT, "%d°", reading.degrees)
+            board.sky.text = Weather.describe(reading.code)
+            board.place.text = city.name
+            board.box.visibility = View.VISIBLE
+        }
+        val fresh = reading != null && now - reading.atMillis < Weather.FRESH_FOR
+        if (fresh || now - weatherAsked < Weather.RETRY_AFTER) return
+        weatherAsked = now
+        Thread {
+            val got = try {
+                val conn = java.net.URL(Weather.url(city)).openConnection() as java.net.HttpURLConnection
+                try {
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 8000
+                    Weather.parse(conn.inputStream.bufferedReader().use { it.readText() }, city.id, System.currentTimeMillis())
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (_: Exception) {
+                null
+            }
+            if (got != null) runOnUiThread {
+                store.saveWeather(got)
+                showWeather()
+            }
+        }.start()
     }
 
     /** Fills the times, the current prayer and the time left. Runs every minute with the clock. */
@@ -655,6 +725,9 @@ class HomeActivity : Activity() {
         rows += Setting(getString(R.string.set_hijri), getString(hijri)) {
             change(state.copy(hijriShift = when (state.hijriShift) { 0 -> 1; 1 -> -1; else -> 0 }))
         }
+        rows += Setting(getString(R.string.weather), getString(if (state.showWeather) R.string.shown_m else R.string.hidden_m)) {
+            change(state.copy(showWeather = !state.showWeather))
+        }
         rows += Setting(getString(R.string.set_daily), getString(if (state.showDaily) R.string.shown else R.string.hidden)) {
             change(state.copy(showDaily = !state.showDaily))
         }
@@ -880,20 +953,20 @@ class HomeActivity : Activity() {
         addView(label(value, sizeSp, Look.IVORY, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
     }
 
-    private fun textButton(value: String, onOk: () -> Unit): TextView {
+    private fun textButton(value: String, small: Boolean = false, onOk: () -> Unit): TextView {
         return TextView(this).apply {
             id = View.generateViewId()
             text = value
             typeface = look.bold
             setTextColor(Look.IVORY)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (small) 12f else 16f)
             includeFontPadding = false
             maxLines = 1
             gravity = Gravity.CENTER
             isFocusable = true
             isFocusableInTouchMode = true
-            setPadding(dp(20), dp(3), dp(20), dp(3))
-            minWidth = dp(104)
+            if (small) setPadding(dp(13), dp(2), dp(13), dp(2)) else setPadding(dp(20), dp(3), dp(20), dp(3))
+            minWidth = dp(if (small) 0 else 104)
             background = look.button(false)
             setOnFocusChangeListener { view, focused ->
                 view.background = look.button(focused)
@@ -1066,6 +1139,8 @@ class HomeActivity : Activity() {
         val leftFor: TextView,
         val left: TextView,
     )
+
+    private class WeatherBoard(val box: View, val degrees: TextView, val sky: TextView, val place: TextView)
 
     /** The day card, and which of its two texts is showing. */
     private class DailyCard(

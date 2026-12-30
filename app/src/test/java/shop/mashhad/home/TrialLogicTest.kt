@@ -250,4 +250,21 @@ class TrialLogicTest {
         assertEquals(Prayer.Next(2, 184), Prayer.upcoming(prayers, 12 * 60 + 24))
         assertEquals(Prayer.Next(0, 5 * 60 + 37 + 60), Prayer.upcoming(prayers, 23 * 60))
     }
+
+    @Test
+    fun weatherAnswerIsReadAndBadAnswersAreDropped() {
+        val ok = """{"latitude":21.4,"current_units":{"temperature_2m":"°C","weather_code":"wmo code"},"current":{"time":"2026-12-30T22:30","interval":900,"temperature_2m":23.6,"weather_code":2}}"""
+        assertEquals(Weather.Reading("makkah", 5L, 24, 2), Weather.parse(ok, "makkah", 5L))
+        assertEquals(-4, Weather.parse("""{"current":{"temperature_2m":-3.6,"weather_code":71}}""", "x", 0L)!!.degrees)
+        assertEquals(null, Weather.parse("""{"reason":"Daily API request limit exceeded.","error":true}""", "x", 0L))
+        assertEquals(null, Weather.parse("<html>", "x", 0L))
+        assertEquals(null, Weather.parse("""{"current":{"temperature_2m":999,"weather_code":0}}""", "x", 0L))
+        val reading = Weather.Reading("de-berlin", 123L, -2, 95)
+        assertEquals(reading, Weather.decode(reading.encode()))
+        assertEquals(null, Weather.decode("broken"))
+        assertEquals("غائم جزئياً", Weather.describe(2))
+        assertEquals("", Weather.describe(1234))
+        // Coordinates are rounded to about a kilometre: the city, not a house.
+        assertTrue(Weather.url(Cities.byId("makkah")!!).contains(Regex("latitude=[0-9]+\\.[0-9]{2}&longitude=[0-9]+\\.[0-9]{2}&")))
+    }
 }

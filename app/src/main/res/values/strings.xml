@@ -26,6 +26,9 @@
     <string name="hijri_same">حسب التقويم</string>
     <string name="hijri_plus">يوم زيادة</string>
     <string name="hijri_minus">يوم أقل</string>
+    <string name="weather">الطقس</string>
+    <string name="shown_m">ظاهر</string>
+    <string name="hidden_m">مخفي</string>
     <string name="set_daily">بطاقة اليوم</string>
     <string name="shown">ظاهرة</string>
     <string name="hidden">مخفية</string>

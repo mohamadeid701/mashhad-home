@@ -17,6 +17,8 @@ data class HomeState(
     val hijriShift: Int = 0,
     /** The ayah and hadith card, or the dhikr arch in the Ramadan look. */
     val showDaily: Boolean = true,
+    /** Off means the box asks no weather service at all. */
+    val showWeather: Boolean = true,
 ) {
     val palette: Palette get() = Palette.byId(paletteId)
 
@@ -41,6 +43,7 @@ data class HomeState(
         if (clock12) "1" else "0",
         hijriShift.toString(),
         if (showDaily) "1" else "0",
+        if (showWeather) "1" else "0",
     ).joinToString("\n")
 
     companion object {
@@ -67,6 +70,7 @@ data class HomeState(
                 clock12 = p.getOrNull(9) == "1",
                 hijriShift = (p.getOrNull(10)?.toIntOrNull() ?: 0).coerceIn(-1, 1),
                 showDaily = p.getOrNull(11) != "0",
+                showWeather = p.getOrNull(12) != "0",
             )
         }
     }

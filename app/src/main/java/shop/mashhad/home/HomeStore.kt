@@ -14,7 +14,15 @@ class HomeStore(context: Context) {
         sp.edit().putString(KEY, state.encode()).apply()
     }
 
+    /** The last weather answer, kept so the screen has something to show before the next one arrives. */
+    fun weather(): Weather.Reading? = Weather.decode(sp.getString(WEATHER, null))
+
+    fun saveWeather(reading: Weather.Reading) {
+        sp.edit().putString(WEATHER, reading.encode()).apply()
+    }
+
     private companion object {
         const val KEY = "state"
+        const val WEATHER = "weather"
     }
 }
