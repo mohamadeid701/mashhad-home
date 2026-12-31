@@ -27,6 +27,7 @@ import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -54,6 +55,8 @@ class HomeActivity : Activity() {
     private var dateView: TextView? = null
     private var hijriView: TextView? = null
     private var prayerBoard: PrayerBoard? = null
+    /** The backdrop of the horizon look, which also carries the prayer times. */
+    private var sky: HorizonSky? = null
     private var weatherBoard: WeatherBoard? = null
     private var weatherAsked = 0L
     private var weatherFails = 0
@@ -86,6 +89,7 @@ class HomeActivity : Activity() {
             dateView?.text = dateFormat.format(now)
             hijriView?.text = Hijri.format(LocalDate.now(), state.hijriShift)
             prayerBoard?.let { showPrayerTimes(it) }
+            sky?.let { showSky(it, state) }
             showWeather()
             val delay = 60_000L - (now.time % 60_000L)
             handler.postDelayed(this, delay.coerceIn(1_000L, 60_000L))
@@ -136,6 +140,7 @@ class HomeActivity : Activity() {
         Look.palette = store.load().palette
         lanterns.forEach { it.still() }
         stage.removeAllViews()
+        sky = null
         root.setBackgroundColor(Look.NIGHT)
         if (Look.palette.ramadan) {
             stage.addView(NightSky(this, Look.palette), match())
@@ -148,7 +153,8 @@ class HomeActivity : Activity() {
             }
         } else {
             lanterns = emptyList()
-            if (Look.palette.mosque) stage.addView(Rosettes(this, Look.palette), match())
+            if (Look.palette.horizon) stage.addView(HorizonSky(this, Look.palette, look.regular, look.bold).also { sky = it }, match())
+            else if (Look.palette.mosque) stage.addView(Rosettes(this, Look.palette), match())
             else if (!store.load().cinema) stage.addView(StarLattice(this, Look.palette), match())
             // Or the same backdrop as the Mashhad app, by choice in settings.
             else stage.addView(ImageView(this).apply {
@@ -388,6 +394,10 @@ class HomeActivity : Activity() {
         home.descendantFocusability = if (overlay == null) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
         val state = store.load()
         clockAltView = null
+        if (Look.palette.horizon) {
+            showHorizonHome(state, focusedApp)
+            return
+        }
         if (Look.palette.mosque) {
             showMosqueHome(state, focusedApp)
             return
@@ -473,6 +483,111 @@ class HomeActivity : Activity() {
         startClock()
     }
 
+    /** Behind the one tile that is ours: the adhkar, the settings, and the way into the box's own settings. */
+    private fun openMenu() {
+        showList(
+            getString(R.string.menu),
+            listOf(
+                getString(R.string.menu_adhkar) to { openAdhkar(0, ::openMenu) },
+                getString(R.string.settings) to { openSettings(0) },
+                getString(R.string.box_settings) to { openBoxSettings() },
+            ),
+            back = ::backHome,
+        )
+    }
+
+    private fun openBoxSettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: RuntimeException) {
+            openFailed()
+        }
+    }
+
+    /**
+     * The horizon look, designed for him at his asking (2026-12-31). The sky behind carries the prayers and the
+     * time left ([HorizonSky]). Above it stand the clock and the weather, under the horizon the text of the day,
+     * and then the apps. The remote stops only on the apps.
+     */
+    private fun showHorizonHome(state: HomeState, focusedApp: String?) {
+        val page = FrameLayout(this).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        home.addView(page, match())
+
+        val clock = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        clockView = label("--:--", 50f, Look.IVORY, true)
+        clock.addView(clockView)
+        val dates = column()
+        dateView = label("", 15f, Look.IVORY, false)
+        hijriView = label("", 15f, Look.GOLD, false)
+        dates.addView(dateView)
+        dates.addView(hijriView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
+        clock.addView(dates, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(16) })
+        page.addView(clock, FrameLayout.LayoutParams(WRAP, dp(60), Gravity.TOP or Gravity.RIGHT).apply { topMargin = dp(26); rightMargin = dp(40) })
+
+        val weather = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        val words = column()
+        val air = label("", 15f, Look.IVORY, false)
+        val place = label("", 13f, Look.IVORY, false)
+        words.addView(air)
+        words.addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
+        val degrees = label("", 34f, Look.IVORY, true)
+        weather.addView(words)
+        weather.addView(degrees, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
+        weatherBoard = WeatherBoard(weather, degrees, air, place)
+        page.addView(weather, FrameLayout.LayoutParams(WRAP, dp(60), Gravity.TOP or Gravity.LEFT).apply { topMargin = dp(26); leftMargin = dp(40) })
+
+        if (state.showDaily) {
+            val band = column().apply { gravity = Gravity.CENTER }
+            val text = scripture(22f, 3).apply {
+                gravity = Gravity.CENTER
+                setLineSpacing(0f, 1f)
+            }
+            band.addView(text, LinearLayout.LayoutParams(MATCH, WRAP))
+            val foot = row().apply { gravity = Gravity.CENTER_VERTICAL }
+            val title = label("", 12f, Look.GOLD, true)
+            val source = label("", 12f, Look.MUTED, false)
+            foot.addView(title)
+            foot.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginStart = dp(8); marginEnd = dp(8) })
+            foot.addView(source)
+            band.addView(foot, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
+            page.addView(band, FrameLayout.LayoutParams(dp(BAND_WIDTH), dp(BAND_HEIGHT), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(288) })
+            val today = LocalDate.now()
+            dailyCard = DailyCard(title, text, source, Daily.ayahOf(today), Daily.hadithOf(today), fitted = true).also { fill(it) }
+        }
+
+        page.addView(appRow(state, ownTiles = true), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(14) })
+        sky?.let { showSky(it, state) }
+        if (overlay == null) {
+            val start = appTiles[focusedApp] ?: appTiles.values.firstOrNull()
+            start?.post { if (overlay == null) start.requestFocus() }
+        }
+        startClock()
+    }
+
+    /** Gives the sky this minute: its light, the prayers on the sun's way, and the time left. */
+    private fun showSky(view: HorizonSky, state: HomeState) {
+        val city = Cities.byId(state.cityId)
+        if (city == null) {
+            val now = Calendar.getInstance()
+            view.show(HorizonSky.Moment(HorizonSky.PLAIN_DAY, emptyList(), emptyList(), now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), -1, "", "", named = false))
+            return
+        }
+        val now = ZonedDateTime.now(city.zoneId())
+        val t = Prayer.times(city, now.toLocalDate(), state.prayerMethod(city), state.hanafiAsr(city))
+        val all = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha)
+        val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha).map { getString(it) }
+        val minute = now.hour * 60 + now.minute
+        val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
+        val nextName = names[if (next.index >= SUNRISE) next.index + 1 else next.index]
+        val elsewhere = now.offset.totalSeconds * 1000 != java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
+        val leftFor = getString(R.string.left_for, nextName) + if (elsewhere) " · " + getString(R.string.by_time_of, city.name) else ""
+        val left = if (next.minutes < 60) getString(R.string.minutes, next.minutes) else getString(R.string.hours_minutes, next.minutes / 60, next.minutes % 60)
+        view.show(HorizonSky.Moment(all.map { Prayer.minutesOf(it) }, names, all, minute, Prayer.current(all, minute), leftFor, left, named = state.showPrayer))
+    }
+
     /**
      * The mosque look (owner's picture, 2026-12-31): the clock and the dates in the middle, the text of the day
      * with the two buttons on the right, the prayer card with a mosque at dusk on the left, the apps in a glass bar.
@@ -486,7 +601,7 @@ class HomeActivity : Activity() {
         val top = row()
 
         // Right: the ayah or hadith of the day. Display only, like the prayer card: the remote stops on nothing
-        // up here. Settings and adhkar are two tiles in the app row (owner, 2026-12-31).
+        // up here. Settings and adhkar are behind one tile in the app row (owner, 2026-12-31).
         val side = card(column()).apply { gravity = Gravity.CENTER_HORIZONTAL }
         if (state.showDaily) {
             val head = row().apply { gravity = Gravity.CENTER_VERTICAL }
@@ -634,8 +749,20 @@ class HomeActivity : Activity() {
     private fun fill(board: DailyCard) {
         val entry = if (board.onAyah) board.ayah else board.hadith
         board.title.text = getString(if (board.onAyah) R.string.ayah_today else R.string.hadith_today)
+        if (board.fitted) board.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, fittingSize(entry.text))
         board.text.text = entry.text
         board.source.text = entry.source
+    }
+
+    /** The largest size at which the whole text stands in the band of the horizon look. */
+    private fun fittingSize(value: String): Float {
+        val ink = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = look.naskh }
+        return listOf(25f, 23f, 21f, 19f, 17f).firstOrNull { size ->
+            ink.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)
+            @Suppress("DEPRECATION")
+            val laid = android.text.StaticLayout(value, ink, dp(BAND_WIDTH), android.text.Layout.Alignment.ALIGN_CENTER, 1f, 0f, true)
+            laid.lineCount <= 3 && laid.height <= dp(BAND_HEIGHT - 20)
+        } ?: 15f
     }
 
     private fun flip(board: DailyCard) {
@@ -808,21 +935,19 @@ class HomeActivity : Activity() {
             appTile(getString(R.string.get_mashhad), getDrawable(R.drawable.mashhad_logo), null, true) { downloadOfficial() }
         }
         appTiles[mashhad ?: "mashhad-download"] = first
-        strip.addView(first, LinearLayout.LayoutParams(dp(124), dp(100)))
+        strip.addView(first, tileParams())
         if (ownTiles) {
-            // Where the look has no buttons on top, settings and adhkar stand here, right after Mashhad.
-            val settings = appTile(getString(R.string.settings), null, Glyph(false, Look.GOLD), false) { openSettings(0) }.apply { tag = TAG_SETTINGS }
-            appTiles["own-settings"] = settings
-            strip.addView(settings, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
-            val adhkar = appTile(getString(R.string.adhkar), null, Glyph(true, Look.GOLD), false) { openAdhkar(0, ::backHome) }
-            appTiles["own-adhkar"] = adhkar
-            strip.addView(adhkar, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
+            // Where the look has no buttons on top, one tile stands here for the two: settings and adhkar.
+            val sign = if (Look.palette.horizon) MenuSign(Look.GOLD, intArrayOf(0xFF24477A.toInt(), 0xFF0E1D3A.toInt())) else MenuSign(Look.GOLD)
+            val menu = appTile(getString(R.string.menu), null, sign, false) { openMenu() }.apply { tag = TAG_SETTINGS }
+            appTiles["own-menu"] = menu
+            strip.addView(menu, tileParams().apply { marginStart = tileGap() })
         }
         // A TV set or a receiver that tells Android about its sockets and tuner gets one tile for them.
         if (TvInputs.list(this).isNotEmpty()) {
             val tile = appTile(getString(R.string.inputs), null, getDrawable(android.R.drawable.ic_menu_slideshow), false) { openInputs() }
             appTiles["tv-inputs"] = tile
-            strip.addView(tile, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
+            strip.addView(tile, tileParams().apply { marginStart = tileGap() })
         }
         others.forEach { app ->
             val tile = appTile(app.label, app.banner, app.icon, false) { if (movingApp == null) launchApp(app) }
@@ -831,9 +956,9 @@ class HomeActivity : Activity() {
                 openAppMenu(app)
                 true
             }
-            if (app.packageName == movingApp) tile.background = look.nowPrayer()
+            if (app.packageName == movingApp) tile.background = if (Look.palette.horizon) look.tile(true) else look.nowPrayer()
             appTiles[app.packageName] = tile
-            strip.addView(tile, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
+            strip.addView(tile, tileParams().apply { marginStart = tileGap() })
         }
         return HorizontalScrollView(this).apply {
             isFocusable = false
@@ -844,7 +969,39 @@ class HomeActivity : Activity() {
         }
     }
 
+    private fun tileParams() = if (Look.palette.horizon) LinearLayout.LayoutParams(dp(92), dp(108)) else LinearLayout.LayoutParams(dp(124), dp(100))
+
+    private fun tileGap() = if (Look.palette.horizon) dp(6) else dp(12)
+
+    /** The horizon look: every app is the same rounded square with its name under it, whatever shape it came in. */
+    private fun iconTile(name: String, icon: Drawable, ours: Boolean, onOk: () -> Unit): View {
+        val picture = ImageView(this).apply {
+            setImageBitmap(AppIcon.of(icon, dp(72)))
+            scaleType = ImageView.ScaleType.FIT_XY
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = look.ring(false, ours)
+        }
+        val title = label(name, 13f, if (ours) Look.GOLD else Look.IVORY, ours).apply { gravity = Gravity.CENTER }
+        return column().apply {
+            id = View.generateViewId()
+            gravity = Gravity.CENTER_HORIZONTAL
+            isFocusable = true
+            isFocusableInTouchMode = true
+            tag = TAG_APP
+            addView(picture, LinearLayout.LayoutParams(dp(82), dp(82)))
+            addView(title, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+            setOnFocusChangeListener { view, focused ->
+                picture.background = look.ring(focused, ours)
+                title.setTextColor(if (focused || ours) Look.GOLD else Look.IVORY)
+                title.typeface = if (focused || ours) look.bold else look.regular
+                grow(view, focused, 1.10f)
+            }
+            setOnClickListener { onOk() }
+        }
+    }
+
     private fun appTile(name: String, wide: Drawable?, icon: Drawable?, ours: Boolean, onOk: () -> Unit): View {
+        if (Look.palette.horizon) (icon ?: wide)?.let { return iconTile(name, it, ours, onOk) }
         fun shape(focused: Boolean) = if (ours) look.ours(focused) else look.tile(focused)
         val tile = column().apply {
             id = View.generateViewId()
@@ -1091,7 +1248,7 @@ class HomeActivity : Activity() {
         rows += Setting(getString(R.string.set_look), lookName(state.palette)) {
             change(state.copy(paletteId = looks[(looks.indexOf(state.palette) + 1) % looks.size].id))
         }
-        if (!state.palette.ramadan && !state.palette.mosque) {
+        if (!state.palette.ramadan && !state.palette.mosque && !state.palette.horizon) {
             rows += Setting(getString(R.string.set_backdrop), getString(if (state.cinema) R.string.backdrop_cinema else R.string.backdrop_islamic)) {
                 change(state.copy(cinema = !state.cinema))
             }
@@ -1168,13 +1325,7 @@ class HomeActivity : Activity() {
         }
         // With the Home button answered by us, the box's own home screen and its gear are out of reach,
         // so the way into the box's settings is kept here.
-        rows += Setting(getString(R.string.box_settings), getString(R.string.open)) {
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: RuntimeException) {
-                openFailed()
-            }
-        }
+        rows += Setting(getString(R.string.box_settings), getString(R.string.open)) { openBoxSettings() }
         // Last: many boxes forget this choice after a restart (the owner's does), and its screen is the system's own.
         rows += Setting(getString(R.string.set_home), getString(if (isHomeScreen()) R.string.enabled_f else R.string.set_home_do)) {
             // The system's own screen is see-through on some boxes, so ours goes back to the plain home first.
@@ -1191,6 +1342,7 @@ class HomeActivity : Activity() {
         Palette.NAVY -> getString(R.string.look_ramadan, getString(R.string.colour_navy))
         Palette.WINE -> getString(R.string.look_ramadan, getString(R.string.colour_wine))
         Palette.MOSQUE -> getString(R.string.look_mosque)
+        Palette.HORIZON -> getString(R.string.look_horizon)
     }
 
     /** Redraws the home screen behind settings after a choice. A new look needs a new backdrop too. */
@@ -1751,6 +1903,8 @@ class HomeActivity : Activity() {
         val ayah: Daily.Entry,
         val hadith: Daily.Entry,
         var onAyah: Boolean = true,
+        /** Sized to its place instead of cut: the horizon look has one low band for it. */
+        val fitted: Boolean = false,
     )
 
     private class ReaderItem(val text: String, val note: String)
@@ -1789,6 +1943,8 @@ class HomeActivity : Activity() {
         @Volatile var userActed = false
         /** Back from a page sooner than this, nobody read it: it closed by itself. */
         const val BOUNCED = 2_500L
+        private const val BAND_WIDTH = 596
+        private const val BAND_HEIGHT = 110
         const val TAG_CARD_BUTTON = "card-button"
         const val TAG_APP = "app-tile"
         const val TAG_SETTINGS = "settings"

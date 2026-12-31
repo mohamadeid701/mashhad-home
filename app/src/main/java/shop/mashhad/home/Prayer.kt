@@ -190,7 +190,7 @@ object Prayer {
         return Next(next.index, next.minutes + 1)
     }
 
-    private fun minutesOf(value: String): Int {
+    fun minutesOf(value: String): Int {
         val parts = value.split(":")
         return parts[0].toInt() * 60 + parts[1].toInt()
     }

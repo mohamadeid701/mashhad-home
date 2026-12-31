@@ -54,7 +54,7 @@ class TrialLogicTest {
         assertTrue(old.lanternsMove)
         // An id this version does not know falls back instead of failing.
         assertEquals(Palette.DEFAULT, Palette.byId("blue"))
-        assertEquals(listOf("mashhad", "purple", "green", "navy", "wine", "mosque"), Palette.entries.map { it.id })
+        assertEquals(listOf("mashhad", "horizon", "purple", "green", "navy", "wine", "mosque"), Palette.entries.map { it.id })
         // A box that never chose a look opens on the Mashhad one.
         assertEquals(Palette.MASHHAD, Palette.DEFAULT)
         assertTrue(Palette.entries.filter { it.ramadan }.size == 4)
@@ -342,5 +342,42 @@ class TrialLogicTest {
         assertTrue(HomeKeyService.uncovered("com.google.android.tvlauncher", homes, shown = true))
         assertTrue(!HomeKeyService.uncovered("com.netflix.ninja", homes, shown = false))
         assertTrue(!HomeKeyService.uncovered("com.mashhadmax.tv", homes, shown = true))
+    }
+
+    @Test
+    fun theSunStandsOnTheHorizonAtSunriseAndSunsetAndHighestNearDhuhr() {
+        val makkah = listOf(337, 418, 744, 928, 1069, 1159)
+        val path = SunPath(makkah)
+        assertEquals(SunPath.HORIZON, path.y(418), 0.01f)
+        assertEquals(SunPath.HORIZON, path.y(1069), 0.01f)
+        assertTrue(path.y(744) < SunPath.HORIZON - 140f)
+        assertTrue(path.y(337) > SunPath.HORIZON)
+        assertTrue(path.y(1159) > SunPath.HORIZON)
+        // Right to left, all day long.
+        for (m in 338..1159) assertTrue(path.x(m) < path.x(m - 1))
+        assertTrue(path.night(1100)); assertTrue(path.night(120)); assertTrue(!path.night(700))
+        // Berlin in June: isha close to midnight or past it. Names never touch and never leave the screen.
+        listOf(makkah, listOf(160, 283, 788, 1050, 1293, 1432), listOf(160, 283, 788, 1050, 1293, 12), listOf(370, 497, 730, 830, 962, 1075)).forEach { times ->
+            val xs = SunPath(times).labels()
+            for (i in 1 until xs.size) assertTrue("$times $xs", xs[i - 1] - xs[i] >= SunPath.APART - 0.01f)
+            assertTrue("$times $xs", xs.first() <= 900f && xs.last() >= 60f)
+            for (m in 0 until 1440) {
+                val (at, share) = SunPath(times).sky(m)
+                assertTrue("$times $m $at $share", at in 0..8 && share in 0f..1f)
+                assertTrue(SunPath(times).x(m) in 0f..960f)
+            }
+        }
+    }
+
+    @Test
+    fun theLightChangesWithoutAJumpAndTheOpeningEndsAtNow() {
+        val path = SunPath(listOf(337, 418, 744, 928, 1069, 1159))
+        assertEquals(1f, path.sunlight(744f), 0f)
+        assertEquals(0f, path.sunlight(1200f), 0f)
+        assertEquals(0.5f, path.sunlight(1069f + SunPath.DUSK / 2), 0.01f)
+        var last = path.sunlight(0f)
+        for (m in 1..1440) { val s = path.sunlight(m.toFloat()); assertTrue("$m", Math.abs(s - last) < 0.05f); last = s }
+        // The way to now is always forward and never a whole day.
+        for (m in 0 until 1440) assertTrue("$m ${path.opening(m)}", m - path.opening(m) in 15f..1320f)
     }
 }

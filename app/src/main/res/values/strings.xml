@@ -143,4 +143,7 @@
     <string name="report_service_blocked">آخر تشغيل: اشتغلت الخدمة ولم يفتح مشهد هوم</string>
     <string name="box_settings">إعدادات البوكس</string>
     <string name="hours_minutes">%1$d س %2$02d د</string>
+    <string name="look_horizon">الأفق</string>
+    <string name="menu">القائمة</string>
+    <string name="menu_adhkar">الأذكار وآية اليوم</string>
 </resources>

@@ -50,6 +50,13 @@ class Look(context: Context) {
 
     fun bar() = shape(2, GOLD, 0, 0)
 
+    /** Around an app's picture in the horizon look: a gold ring where the remote is, a thin one on Mashhad at rest. */
+    fun ring(focused: Boolean, ours: Boolean) = when {
+        focused -> shape(24, 0, 3, GOLD)
+        ours -> shape(24, 0, 1, alpha(GOLD, 0x99))
+        else -> shape(24, 0, 0, 0)
+    }
+
     private fun shape(radius: Int, fill: Int, strokeDp: Int, stroke: Int) = GradientDrawable().apply {
         cornerRadius = dp(radius).toFloat()
         setColor(fill)
@@ -100,8 +107,11 @@ class Look(context: Context) {
     }
 }
 
-/** A small sign drawn in one colour, for the two tiles that are ours and not an app: settings and adhkar. */
-class Glyph(private val star: Boolean, private val color: Int) : android.graphics.drawable.Drawable() {
+/**
+ * The sign of the one tile that is ours and not an app: the menu. The outline of the eight-pointed star of the
+ * adhkar, with the sliders of the settings inside it. With a [ground] it is a full picture like an app's icon.
+ */
+class MenuSign(private val color: Int, private val ground: IntArray? = null) : android.graphics.drawable.Drawable() {
     private val brush = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val path = android.graphics.Path()
 
@@ -110,32 +120,43 @@ class Glyph(private val star: Boolean, private val color: Int) : android.graphic
         val size = minOf(box.width(), box.height()).toFloat()
         val x = box.exactCenterX()
         val y = box.exactCenterY()
-        brush.color = color
-        if (star) {
-            // The eight-pointed star: one square on its corner, one lying flat.
-            val r = size * 0.46f
-            val k = r * 0.7071f
-            path.reset()
-            path.moveTo(x, y - r); path.lineTo(x + r, y); path.lineTo(x, y + r); path.lineTo(x - r, y); path.close()
-            path.moveTo(x - k, y - k); path.lineTo(x + k, y - k); path.lineTo(x + k, y + k); path.lineTo(x - k, y + k); path.close()
+        if (ground != null) {
             brush.style = android.graphics.Paint.Style.FILL
-            canvas.drawPath(path, brush)
-        } else {
-            // Three sliders, each with its knob at another place.
-            val half = size * 0.40f
-            val gap = size * 0.26f
-            listOf(-1 to 0.45f, 0 to -0.35f, 1 to 0.15f).forEach { (row, knob) ->
-                val ly = y + row * gap
-                brush.style = android.graphics.Paint.Style.STROKE
-                brush.strokeWidth = size * 0.06f
-                brush.strokeCap = android.graphics.Paint.Cap.ROUND
-                canvas.drawLine(x - half, ly, x + half, ly, brush)
-                brush.style = android.graphics.Paint.Style.FILL
-                canvas.drawCircle(x + knob * half, ly, size * 0.09f, brush)
-            }
+            brush.shader = android.graphics.LinearGradient(0f, box.top.toFloat(), 0f, box.bottom.toFloat(), ground[0], ground[1], android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(box, brush)
+            brush.shader = null
+        }
+        brush.color = color
+        // The outline of the two squares together: sixteen corners, eight out and eight in.
+        val r = size * (if (ground != null) 0.36f else 0.47f)
+        val inner = r * 0.7654f
+        path.reset()
+        for (i in 0 until 16) {
+            val turn = Math.PI * i / 8
+            val reach = if (i % 2 == 0) r else inner
+            val px = x + (reach * Math.sin(turn)).toFloat()
+            val py = y - (reach * Math.cos(turn)).toFloat()
+            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        path.close()
+        brush.style = android.graphics.Paint.Style.STROKE
+        brush.strokeJoin = android.graphics.Paint.Join.ROUND
+        brush.strokeCap = android.graphics.Paint.Cap.ROUND
+        brush.strokeWidth = r * 0.13f
+        canvas.drawPath(path, brush)
+        val half = r * 0.44f
+        listOf(-1 to 0.40f, 0 to -0.40f, 1 to 0.15f).forEach { (row, knob) ->
+            val ly = y + row * r * 0.32f
+            brush.style = android.graphics.Paint.Style.STROKE
+            brush.strokeWidth = r * 0.09f
+            canvas.drawLine(x - half, ly, x + half, ly, brush)
+            brush.style = android.graphics.Paint.Style.FILL
+            canvas.drawCircle(x + knob * half, ly, r * 0.125f, brush)
         }
     }
 
+    override fun getIntrinsicWidth(): Int = 96
+    override fun getIntrinsicHeight(): Int = 96
     override fun setAlpha(alpha: Int) { brush.alpha = alpha }
     override fun setColorFilter(filter: android.graphics.ColorFilter?) { brush.colorFilter = filter }
     @Deprecated("Deprecated in Java")
