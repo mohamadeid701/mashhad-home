@@ -326,4 +326,10 @@ class TrialLogicTest {
         assertEquals(apps, AppList.moved(apps, "chrome", -1))
         assertEquals(apps, AppList.moved(apps, "youtube", 1))
     }
+
+    @Test
+    fun onlyTheBoxesOwnHomeScreensAreCoveredNeverSettingsOrOurselves() {
+        val homes = listOf("shop.mashhad.home.test", "com.google.android.tvlauncher", "com.android.tv.settings", "com.google.android.setupwraith", "com.vendor.launcher")
+        assertEquals(setOf("com.google.android.tvlauncher", "com.vendor.launcher"), HomeKeyService.boxHomes(homes, "shop.mashhad.home.test"))
+    }
 }

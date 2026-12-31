@@ -490,9 +490,8 @@ class HomeActivity : Activity() {
         home.addView(page, match())
         val top = row()
 
-        // Right: the ayah or hadith of the day, and under it the two buttons.
-        val settings = textButton(getString(R.string.settings), small = true) { openSettings(0) }.apply { tag = TAG_SETTINGS }
-        val adhkar = textButton(getString(R.string.adhkar), small = true) { openAdhkar(0, ::backHome) }
+        // Right: the ayah or hadith of the day. Display only, like the prayer card: the remote stops on nothing
+        // up here. Settings and adhkar are two tiles in the app row (owner, 2026-12-31).
         val side = card(column()).apply { gravity = Gravity.CENTER_HORIZONTAL }
         if (state.showDaily) {
             val head = row().apply { gravity = Gravity.CENTER_VERTICAL }
@@ -504,17 +503,12 @@ class HomeActivity : Activity() {
             val text = scripture(18f, 5).apply { gravity = Gravity.CENTER }
             side.addView(text, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(2) })
             val source = label("", 11f, Look.MUTED, false)
-            side.addView(source, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(10) })
+            side.addView(source, LinearLayout.LayoutParams(WRAP, WRAP))
             val today = LocalDate.now()
             dailyCard = DailyCard(title, text, source, Daily.ayahOf(today), Daily.hadithOf(today)).also { fill(it) }
         } else {
             side.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         }
-        val buttons = row().apply { gravity = Gravity.CENTER }
-        buttons.addView(adhkar)
-        buttons.addView(space(8))
-        buttons.addView(settings)
-        side.addView(buttons, LinearLayout.LayoutParams(WRAP, WRAP))
         top.addView(side, LinearLayout.LayoutParams(dp(250), MATCH))
 
         // Middle: the clock, the same time in the other form, the two dates, and the weather.
@@ -552,13 +546,14 @@ class HomeActivity : Activity() {
             clipToOutline = true
             outlineProvider = rounded(22)
         }
-        bar.addView(appRow(state), FrameLayout.LayoutParams(MATCH, WRAP))
+        bar.addView(appRow(state, ownTiles = true), FrameLayout.LayoutParams(MATCH, WRAP))
         page.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        wireHome(page, settings, focusedApp)
-        val tiles = ArrayList<View>()
-        collectTagged(page, TAG_APP, tiles)
-        tiles.firstOrNull()?.let { adhkar.nextFocusDownId = it.id }
+        if (overlay == null) {
+            val start = appTiles[focusedApp] ?: appTiles.values.firstOrNull()
+            start?.post { if (overlay == null) start.requestFocus() }
+        }
+        startClock()
     }
 
     /** The prayer card of the mosque look: the picture beside the current prayer, and all the times under them. */
@@ -799,7 +794,7 @@ class HomeActivity : Activity() {
     }
 
     /** Mashhad first, then every other app by name. */
-    private fun appRow(state: HomeState): View {
+    private fun appRow(state: HomeState, ownTiles: Boolean = false): View {
         val installed = installedMax().map { it.packageName }
         val mashhad = MaxCatalog.forRow(installed, state.chosenPackage)
         val all = AppList.load(this)
@@ -819,6 +814,15 @@ class HomeActivity : Activity() {
         }
         appTiles[mashhad ?: "mashhad-download"] = first
         strip.addView(first, LinearLayout.LayoutParams(dp(124), dp(100)))
+        if (ownTiles) {
+            // Where the look has no buttons on top, settings and adhkar stand here, right after Mashhad.
+            val settings = appTile(getString(R.string.settings), null, Glyph(false, Look.GOLD), false) { openSettings(0) }.apply { tag = TAG_SETTINGS }
+            appTiles["own-settings"] = settings
+            strip.addView(settings, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
+            val adhkar = appTile(getString(R.string.adhkar), null, Glyph(true, Look.GOLD), false) { openAdhkar(0, ::backHome) }
+            appTiles["own-adhkar"] = adhkar
+            strip.addView(adhkar, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
+        }
         // A TV set or a receiver that tells Android about its sockets and tuner gets one tile for them.
         if (TvInputs.list(this).isNotEmpty()) {
             val tile = appTile(getString(R.string.inputs), null, getDrawable(android.R.drawable.ic_menu_slideshow), false) { openInputs() }
@@ -1116,6 +1120,11 @@ class HomeActivity : Activity() {
             openSettings(at)
         }
         // The lines about how the box starts come early: they were missed at the bottom of the list.
+        // The strongest way, and the only one that answers the Home button on boxes like the owner's.
+        rows += Setting(getString(R.string.set_home_key), getString(if (HomeKeyService.enabled(this)) R.string.enabled else R.string.set_home_do)) {
+            backHome()
+            offerHomeKey()
+        }
         // First of the start-up lines: on the owner's box this is the only way that survives a restart.
         rows += Setting(getString(R.string.set_boot), getString(if (bootAllowed()) R.string.enabled else R.string.set_home_do)) {
             if (bootAllowed()) Toast.makeText(this, getString(R.string.boot_ready), Toast.LENGTH_LONG).show()
@@ -1160,6 +1169,15 @@ class HomeActivity : Activity() {
             rows += Setting(getString(R.string.method), state.prayerMethod(city).title) { openMethods(city, again, chosen) }
             rows += Setting(getString(R.string.asr), getString(if (state.hanafiAsr(city)) R.string.asr_hanafi else R.string.asr_standard)) {
                 change(state.copy(asr = if (state.hanafiAsr(city)) HomeState.STANDARD else HomeState.HANAFI))
+            }
+        }
+        // With the Home button answered by us, the box's own home screen and its gear are out of reach,
+        // so the way into the box's settings is kept here.
+        rows += Setting(getString(R.string.box_settings), getString(R.string.open)) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: RuntimeException) {
+                openFailed()
             }
         }
         // Last: many boxes forget this choice after a restart (the owner's does), and its screen is the system's own.
@@ -1296,6 +1314,26 @@ class HomeActivity : Activity() {
     }
 
     /**
+     * The Home button. The user reads in Arabic what the service does and what it does not, before the box
+     * shows its own warning, and then turns it on by hand in the box's accessibility settings.
+     */
+    private fun offerHomeKey() {
+        showGuide(R.string.home_key_title, listOf(R.string.home_key_1, R.string.home_key_2, R.string.home_key_3), R.string.home_key_limit) {
+            val screens = listOf(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), Intent(android.provider.Settings.ACTION_SETTINGS))
+            val opened = screens.any { screen ->
+                try {
+                    startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } catch (_: RuntimeException) {
+                    false
+                }
+            }
+            if (!opened) Toast.makeText(this, getString(R.string.home_key_hint), Toast.LENGTH_LONG).show()
+            opened
+        }
+    }
+
+    /**
      * A box that will not let another app be its home screen still lets an app open itself after it starts,
      * once the user allows it to appear over other apps. Android asks for that permission by name and gives
      * nothing else with it here: the launcher draws nothing over other apps.
@@ -1339,9 +1377,9 @@ class HomeActivity : Activity() {
             panel.addView(label(getString(it), 18f, Look.IVORY, false).apply { maxLines = 2 })
             panel.addView(gap(10))
         }
-        panel.addView(label(getString(R.string.guide_note), 14f, Look.GOLD, false).apply { maxLines = 2 })
+        panel.addView(label(getString(if (title == R.string.home_key_title) R.string.home_key_note else R.string.guide_note), 14f, Look.GOLD, false).apply { maxLines = 2 })
         panel.addView(gap(6))
-        panel.addView(label(getString(limit), 13f, Look.MUTED, false).apply { maxLines = 2 })
+        panel.addView(label(getString(limit), 13f, Look.MUTED, false).apply { maxLines = 3 })
         panel.addView(gap(16))
         val go = listRow(getString(R.string.guide_go)) {
             backHome()
@@ -1358,7 +1396,7 @@ class HomeActivity : Activity() {
         }
         panel.addView(go)
         val frame = FrameLayout(this).apply { setBackgroundColor(0xE6000000.toInt()) }
-        frame.addView(panel, FrameLayout.LayoutParams(dp(560), WRAP, Gravity.CENTER))
+        frame.addView(panel, FrameLayout.LayoutParams(dp(600), WRAP, Gravity.CENTER))
         setOverlay(frame, ::backHome)
         go.requestFocus()
     }

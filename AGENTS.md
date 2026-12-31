@@ -26,8 +26,9 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.7.5` (version 0.7.5), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.5.md first.
-`trial/0.7.4` remains the previous trial.
+Phase 1 trial is on branch `trial/0.7.6` (version 0.7.6), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.6.md first.
+`trial/0.7.5` remains the previous trial.
+- On the owner's box the Home button goes to Google's screen whatever is chosen. He approved an accessibility service for the trial on 2026-12-31: `HomeKeyService`, off until the user turns it on. It sees the Home button and the front app's package name, nothing else. Keep it out of any Google Play edition until Google approves it, and never widen what it reads.
 - A sixth look, «المسجد» (`Palette.MOSQUE`), has its own layout in `showMosqueHome`: clock in the middle, prayer card with `MosqueArt`, apps in a glass bar. It came from a picture the owner sent as a layout reference.
 - The owner's real box (Android TV) accepts the home choice and forgets it after a restart. «الفتح مع تشغيل البوكس» is the main path; the home-choice row is last. Settings end with a report of the last start.
 - A long press on an app tile moves it along the row or opens Android's uninstall question. The order is saved in `HomeStore.appOrder`.
@@ -36,7 +37,7 @@ Phase 1 trial is on branch `trial/0.7.5` (version 0.7.5), not merged to main. Re
 - The prayer card and the day card are display only: the remote does not stop on them (owner, 2026-12-31). Their choices live in settings.
 - The trial updates itself from `mashhad.shop/download/home.txt` (`Updater.kt`). That address is for the trial only and must move to mashhadmax.com before a public release. A Google Play edition must be built without the updater.
 - The app must run from Android 5.0 (minSdk 21) up, weak boxes and satellite receivers included (owner, 2026-12-30). Guard any call newer than API 21, load fonts through `Look.font`, and keep lint free of NewApi.
-- Google TV refuses another home app (seen on the owner's emulator). The launcher opens itself after boot once the user grants "appear over other apps". Catching the Home button needs an accessibility service: not built, the owner decides.
+- Google TV refuses another home app (seen on the owner's emulator). The launcher opens itself after boot once the user grants "appear over other apps". Catching the Home button needs the accessibility service (built in 0.7.6, by the owner's decision).
 - The owner does not read English. Any system screen we open in English gets an Arabic guide shown before it, never behind it: the system screen is see-through on his box.
 - The home screen does not show the app's name (owner, 2026-12-30). The top line is clock, dates, weather, and one small button.
 - Weather asks open-meteo.com directly, for the trial only. Do not ship it to the public before the owner decides the source (docs/TRIAL-0.6.2.md).

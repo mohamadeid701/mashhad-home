@@ -99,3 +99,45 @@ class Look(context: Context) {
         fun alpha(color: Int, alpha: Int) = (color and 0xFFFFFF) or (alpha shl 24)
     }
 }
+
+/** A small sign drawn in one colour, for the two tiles that are ours and not an app: settings and adhkar. */
+class Glyph(private val star: Boolean, private val color: Int) : android.graphics.drawable.Drawable() {
+    private val brush = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val path = android.graphics.Path()
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        val box = bounds
+        val size = minOf(box.width(), box.height()).toFloat()
+        val x = box.exactCenterX()
+        val y = box.exactCenterY()
+        brush.color = color
+        if (star) {
+            // The eight-pointed star: one square on its corner, one lying flat.
+            val r = size * 0.46f
+            val k = r * 0.7071f
+            path.reset()
+            path.moveTo(x, y - r); path.lineTo(x + r, y); path.lineTo(x, y + r); path.lineTo(x - r, y); path.close()
+            path.moveTo(x - k, y - k); path.lineTo(x + k, y - k); path.lineTo(x + k, y + k); path.lineTo(x - k, y + k); path.close()
+            brush.style = android.graphics.Paint.Style.FILL
+            canvas.drawPath(path, brush)
+        } else {
+            // Three sliders, each with its knob at another place.
+            val half = size * 0.40f
+            val gap = size * 0.26f
+            listOf(-1 to 0.45f, 0 to -0.35f, 1 to 0.15f).forEach { (row, knob) ->
+                val ly = y + row * gap
+                brush.style = android.graphics.Paint.Style.STROKE
+                brush.strokeWidth = size * 0.06f
+                brush.strokeCap = android.graphics.Paint.Cap.ROUND
+                canvas.drawLine(x - half, ly, x + half, ly, brush)
+                brush.style = android.graphics.Paint.Style.FILL
+                canvas.drawCircle(x + knob * half, ly, size * 0.09f, brush)
+            }
+        }
+    }
+
+    override fun setAlpha(alpha: Int) { brush.alpha = alpha }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { brush.colorFilter = filter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+}
