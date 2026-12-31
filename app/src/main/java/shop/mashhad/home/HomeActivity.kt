@@ -63,6 +63,8 @@ class HomeActivity : Activity() {
     private var rowOrder: List<String> = emptyList()
     /** The app being carried along the row with the arrows, after «انقل» in its menu. */
     private var movingApp: String? = null
+    /** The day being played quickly, for whoever wants to see its light now. */
+    private var dayPlay: android.animation.ValueAnimator? = null
     private var overlayBack: (() -> Unit)? = null
     private var reader: Reader? = null
     private var previewing = false
@@ -185,6 +187,7 @@ class HomeActivity : Activity() {
 
     override fun onPause() {
         inFront = false
+        endDay()
         try {
             unregisterReceiver(clockChanged)
         } catch (_: IllegalArgumentException) {
@@ -275,6 +278,7 @@ class HomeActivity : Activity() {
 
     /** One timer only: rebuilding the screen must not leave a second one running. */
     private fun startClock() {
+        if (dayPlay != null) return
         handler.removeCallbacks(tick)
         tick.run()
     }
@@ -283,6 +287,7 @@ class HomeActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent?.hasCategory(Intent.CATEGORY_HOME) != true) return
+        endDay()
         homeGuide?.let { root.removeView(it) }
         homeGuide = null
         if (overlay != null) backHome()
@@ -291,6 +296,10 @@ class HomeActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         userActed = true
+        if (dayPlay != null) {
+            if (event.action == KeyEvent.ACTION_DOWN) endDay()
+            return true
+        }
         reader?.let { return readerKey(it, event) }
         movingApp?.let { return moveKey(it, event) }
         val back = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
@@ -468,22 +477,62 @@ class HomeActivity : Activity() {
             return
         }
         val now = ZonedDateTime.now(city.zoneId())
-        val t = Prayer.times(city, now.toLocalDate(), state.prayerMethod(city), state.hanafiAsr(city))
+        val reading = if (state.showWeather) store.weather()?.takeIf { it.cityId == city.id && System.currentTimeMillis() - it.atMillis in 0..Weather.SHOWN_FOR } else null
+        view.show(momentOf(city, state, now.toLocalDate(), now.hour * 60 + now.minute, reading?.let { Air.of(it.code, it.degrees) } ?: Air.CLEAR))
+    }
+
+    private fun momentOf(city: City, state: HomeState, day: LocalDate, minute: Int, air: Air): Scene.Moment {
+        val t = Prayer.times(city, day, state.prayerMethod(city), state.hanafiAsr(city))
         val all = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha)
         val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha).map { getString(it) }
-        val minute = now.hour * 60 + now.minute
         val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
         val nextName = names[if (next.index >= SUNRISE) next.index + 1 else next.index]
         val leftFor = getString(R.string.left_for, nextName)
         val left = if (next.minutes < 60) getString(R.string.minutes, next.minutes) else getString(R.string.hours_minutes, next.minutes / 60, next.minutes % 60)
-        val reading = if (state.showWeather) store.weather()?.takeIf { it.cityId == city.id && System.currentTimeMillis() - it.atMillis in 0..Weather.SHOWN_FOR } else null
-        view.show(
-            Scene.Moment(
-                all.map { Prayer.minutesOf(it) }, names, all, minute, Prayer.current(all, minute), leftFor, left,
-                named = state.showPrayer,
-                air = reading?.let { Air.of(it.code, it.degrees) } ?: Air.CLEAR,
-            ),
-        )
+        return Scene.Moment(all.map { Prayer.minutesOf(it) }, names, all, minute, Prayer.current(all, minute), leftFor, left, named = state.showPrayer, air = air)
+    }
+
+    /**
+     * The whole day in three quarters of a minute, from now until now again, so its light can be seen at any hour.
+     * The sky is clear for it. Any button ends it, and the screen returns to the present.
+     */
+    private fun playDay() {
+        backHome()
+        val view = scene ?: return
+        val state = store.load().copy(showPrayer = true)
+        val city = Cities.byId(state.cityId) ?: return
+        val now = ZonedDateTime.now(city.zoneId())
+        val start = now.hour * 60 + now.minute
+        handler.removeCallbacks(tick)
+        var shownMinute = -1
+        var moment: Scene.Moment? = null
+        dayPlay = android.animation.ValueAnimator.ofFloat(0f, SunPath.DAY.toFloat()).apply {
+            duration = DAY_PLAYS_FOR
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                val at = (start + it.animatedValue as Float).mod(SunPath.DAY.toFloat())
+                val minute = at.toInt().coerceIn(0, SunPath.DAY - 1)
+                if (minute != shownMinute) {
+                    shownMinute = minute
+                    moment = momentOf(city, state, now.toLocalDate(), minute, Air.CLEAR)
+                    clockView?.text = java.time.LocalTime.of(minute / 60, minute % 60).let { t -> if (state.clock12) clock12.format(Date(now.with(t).toInstant().toEpochMilli())) else "%02d:%02d".format(Locale.ROOT, t.hour, t.minute) }
+                }
+                moment?.let { m -> view.play(m, at) }
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (dayPlay === animation) endDay()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun endDay() {
+        val playing = dayPlay ?: return
+        dayPlay = null
+        playing.cancel()
+        if (inFront) startClock()
     }
 
     /** Behind the one tile that is ours: the adhkar, the settings, and the way into the box's own settings. */
@@ -493,8 +542,9 @@ class HomeActivity : Activity() {
             listOf(
                 getString(R.string.menu_adhkar) to { openAdhkar(0, ::openMenu) },
                 getString(R.string.settings) to { openSettings(0) },
+                getString(R.string.play_day) to { playDay() },
                 getString(R.string.box_settings) to { openBoxSettings() },
-            ),
+            ).filter { it.first != getString(R.string.play_day) || store.load().cityId.isNotEmpty() },
             back = ::backHome,
         )
     }
@@ -1536,6 +1586,7 @@ class HomeActivity : Activity() {
         const val TAG_SETTINGS = "settings"
         private const val SUNRISE = 1
         private const val TURN_EVERY = 20_000L
+        private const val DAY_PLAYS_FOR = 45_000L
 
         /** The start app opens only in the first minutes after the box starts. */
         private const val START_WINDOW = 5 * 60_000L

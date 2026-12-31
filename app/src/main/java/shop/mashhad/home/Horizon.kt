@@ -8,8 +8,10 @@ import android.graphics.Path
 import java.util.Random
 
 /**
- * The sun's way over the day, for the «الأفق» look, on a canvas 960 wide. It runs right to left, as Arabic reads.
- * Sunrise and sunset stand on the horizon, dhuhr at the top, fajr and isha under the horizon, where the sun really is.
+ * The way of the light over the day and the night, on a canvas 960 wide. The day runs right to left, as Arabic reads:
+ * sunrise and sunset stand on the horizon, dhuhr at the top, fajr and isha under the horizon, where the sun really is.
+ * The night leads back, from isha to fajr, low over the roofs. So the light never stands still: it is always on its
+ * way from the prayer that came in to the next one (owner, 2026-12-31).
  */
 class SunPath(times: List<Int>) {
     /** Minutes counted from fajr, so a night that passes midnight stays in order. */
@@ -24,27 +26,36 @@ class SunPath(times: List<Int>) {
 
     private fun since(minute: Float) = (minute - from).mod(DAY.toFloat())
 
+    /** Between two prayers: the one that came in, the one on its way, and how far the time has gone between them. */
+    class Step(val from: Int, val to: Int, val share: Float)
+
+    fun step(minute: Float): Step {
+        val m = since(minute)
+        val i = at.indexOfLast { m >= it }.coerceAtLeast(0)
+        val end = if (i == at.lastIndex) DAY else at[i + 1]
+        return Step(i, (i + 1) % at.size, ((m - at[i]) / (end - at[i]).coerceAtLeast(1)).coerceIn(0f, 1f))
+    }
+
+    /** Minutes since the light set out on the way it is on now: since fajr by day, since isha by night. */
+    fun sinceTurn(minute: Float): Float = since(minute).let { if (it < isha) it else it - isha }
+
+    /** How far the night has come, from 0 at isha to 1 at fajr. By day it is 0. */
+    fun night(minute: Float): Float = since(minute).let { if (it < isha) 0f else ((it - isha) / (DAY - isha).coerceAtLeast(1)).coerceIn(0f, 1f) }
+
     fun x(minute: Float): Float {
         val m = since(minute)
-        if (m <= isha) return FAJR_X + (ISHA_X - FAJR_X) * m / isha
-        // The night: out over the left edge until its middle, and in again from the right toward fajr.
-        val half = (DAY - isha) / 2f
-        val gone = m - isha
-        return if (gone < half) ISHA_X + (LEFT_X - ISHA_X) * gone / half
-        else RIGHT_X + (FAJR_X - RIGHT_X) * (gone - half) / half
+        return if (m < isha) FAJR_X + (ISHA_X - FAJR_X) * m / isha else ISHA_X + (FAJR_X - ISHA_X) * night(minute)
     }
 
     fun y(minute: Float): Float {
         val m = since(minute)
         return when {
-            m > isha -> HORIZON + UNDER
+            m >= isha -> HORIZON + UNDER - NIGHT_HIGH * sin(night(minute).toDouble())
             m < sunrise -> HORIZON + UNDER * sin(0.5 * (sunrise - m) / sunrise.coerceAtLeast(1))
             m <= maghrib -> HORIZON - HIGH * sin((m - sunrise).toDouble() / (maghrib - sunrise).coerceAtLeast(1))
             else -> HORIZON + UNDER * sin(0.5 * (m - maghrib) / (isha - maghrib).coerceAtLeast(1))
         }
     }
-
-    fun night(minute: Int): Boolean = since(minute.toFloat()).let { it < sunrise || it >= maghrib }
 
     /** The sun's light: whole by day, and gone within half an hour after it sets. The same before it rises. */
     fun sunlight(minute: Float): Float {
@@ -56,10 +67,35 @@ class SunPath(times: List<Int>) {
         }.coerceIn(0f, 1f)
     }
 
-    /** Stars come out after isha and are gone by fajr. */
+    /** Stars come out between maghrib and isha, and go out between fajr and sunrise. */
     fun starlight(minute: Float): Float {
-        val (at, share) = sky(minute)
-        return when (at) { 6 -> share; 7 -> 1f; 8 -> 1f - share; else -> 0f }
+        val m = since(minute)
+        val half = (sunrise / 2f).coerceAtLeast(1f)
+        return when {
+            m < half -> 0.4f * (1f - m / half)
+            m < maghrib -> 0f
+            m < isha -> 0.4f * (m - maghrib) / (isha - maghrib).coerceAtLeast(1)
+            else -> 0.4f + 0.6f * minOf((m - isha) / 60f, (DAY - m) / 60f, 1f)
+        }
+    }
+
+    /** The light in the east. It begins with fajr and not before it, is whole at sunrise, and fades into the day. */
+    fun dawn(minute: Float): Float {
+        val m = since(minute)
+        return if (m < sunrise) m / sunrise.coerceAtLeast(1) else (1f - (m - sunrise) / AFTERGLOW).coerceAtLeast(0f)
+    }
+
+    /** The light in the west: it gathers before sunset and is gone by isha. */
+    fun dusk(minute: Float): Float {
+        val m = since(minute)
+        return if (m < maghrib) (1f - (maghrib - m) / AFTERGLOW).coerceAtLeast(0f)
+        else (1f - (m - maghrib) / (isha - maghrib).coerceAtLeast(1)).coerceAtLeast(0f)
+    }
+
+    /** How high the sun is, from 0 on the horizon to 1 at its highest. */
+    fun daylight(minute: Float): Float {
+        val m = since(minute)
+        return if (m < sunrise || m > maghrib) 0f else sin((m - sunrise).toDouble() / (maghrib - sunrise).coerceAtLeast(1))
     }
 
     /** The crescent and the lit windows: they come as the sunlight goes. */
@@ -93,7 +129,9 @@ class SunPath(times: List<Int>) {
 
     fun sky(minute: Float): Pair<Int, Float> {
         val m = since(minute)
-        val marks = listOf(0, sunrise, sunrise + (at[2] - sunrise) / 3, at[2], at[3], maghrib, isha, minOf(isha + 40, DAY - 45), DAY - 40, DAY)
+        // The night changes all the way too: darkest before its middle, and then slowly less until fajr.
+        val night = DAY - isha
+        val marks = listOf(0, sunrise / 2, sunrise, sunrise + (at[2] - sunrise) / 3, at[2], at[3], maghrib, isha, isha + night * 45 / 100, isha + night * 85 / 100, DAY)
         val i = (marks.indexOfLast { m >= it }).coerceIn(0, marks.lastIndex - 1)
         return i to ((m - marks[i]) / (marks[i + 1] - marks[i]).coerceAtLeast(1)).coerceIn(0f, 1f)
     }
@@ -107,11 +145,12 @@ class SunPath(times: List<Int>) {
         const val UNDER = 34f
         const val FAJR_X = 846f
         const val ISHA_X = 114f
-        const val LEFT_X = 34f
-        const val RIGHT_X = 926f
+        /** The way of the night: over the roofs, and under the words that say how long is left. */
+        const val NIGHT_HIGH = 66f
         const val APART = 60f
         const val EDGE = 64f
         const val DUSK = 32f
+        const val AFTERGLOW = 75f
     }
 }
 
@@ -121,8 +160,9 @@ class SunPath(times: List<Int>) {
  * The weather lights it: clouds hide the sun, rain and snow fall, fog lies over the city, heat and cold tint
  * the horizon. Under the horizon the ground is dark, so the text and the apps read the same at every hour.
  *
- * It moves with the time: every minute the sun takes its step and the colours theirs. When the screen opens, or
- * comes back after a while in an app, the sun is seen going from where it was to where it is now.
+ * It moves with the time: every minute the sun takes its step and the colours theirs. By night the crescent does the
+ * same on its own way, from isha back to fajr, and the light comes with fajr from the side where the sun will rise.
+ * When the screen opens, or comes back after a while in an app, the light is seen going from where it was to now.
  */
 @SuppressLint("ViewConstructor")
 class HorizonSky(context: Context, palette: Palette, look: Look) : Scene(context, palette, look) {
@@ -148,12 +188,7 @@ class HorizonSky(context: Context, palette: Palette, look: Look) : Scene(context
 
         val sunlight = path.sunlight(minute)
         val moonlight = path.moonlight(minute)
-        // The sun stands on its way and sets behind the city. The way is the sun's, so at night the crescent
-        // keeps a clear place of its own in the sky and is never read as a prayer time.
-        if (moonlight > 0f) {
-            glow(canvas, MOON_X, MOON_Y, 90f, 0xCFE0FF, (0x5A * moonlight).toInt())
-            crescent(canvas, MOON_X, MOON_Y, 17f, 0xFFFFF1CF.toInt(), (255 * moonlight * (1f - 0.55f * air.cover)).toInt())
-        }
+        twilight(canvas, minute, path.x(east()), path.x(west()), SunPath.HORIZON + 4f, 1f - 0.6f * air.cover)
         val x = path.x(minute)
         val y = path.y(minute)
         if (sunlight > 0f) glow(canvas, x, y, 170f, 0xFFD27A, (0xB4 * sunlight * (1f - 0.62f * air.cover)).toInt())
@@ -171,9 +206,63 @@ class HorizonSky(context: Context, palette: Palette, look: Look) : Scene(context
         if (now == null) return
         if (now.named) {
             way(canvas, now, minute, under = true)
+            nightWay(canvas, minute)
             points(canvas, now)
         }
+        // From sunset to dawn the crescent leads the line, in front of the roofs so it is seen at every minute.
+        if (moonlight > 0f) {
+            val near = ((path.night(minute) - 0.6f) / 0.4f).coerceIn(0f, 1f)
+            glow(canvas, x, y, 74f, mix(0xCFE0FF, 0xFFDCA6, near), (0x82 * moonlight).toInt())
+            crescent(canvas, x, y, 11f, 0xFFFFF1CF.toInt(), (255 * moonlight).toInt())
+        }
         count(canvas, now, 480f, 172f)
+    }
+
+    private fun east() = moment?.times?.getOrNull(1) ?: PLAIN_DAY[1]
+    private fun west() = moment?.times?.getOrNull(4) ?: PLAIN_DAY[4]
+
+    /** The way of the night shows itself after isha, and goes out within the hour after fajr. */
+    private fun nightSeen(minute: Float): Float {
+        val gone = path.sinceTurn(minute)
+        return (if (path.step(minute).from == 5) gone / 25f else 1f - gone / 60f).coerceIn(0f, 1f)
+    }
+
+    /**
+     * The way of the night, from isha back to fajr: what has passed of it in light, the rest faint. The light is
+     * the moon's at its beginning and turns to gold toward fajr.
+     */
+    private fun nightWay(canvas: Canvas, minute: Float) {
+        val share = path.night(minute)
+        val night = path.step(minute).from == 5
+        val seen = nightSeen(minute)
+        if (seen <= 0f) return
+        fun part(to: Float) {
+            trace.reset()
+            var s = 0f
+            while (true) {
+                val x = SunPath.ISHA_X + (SunPath.FAJR_X - SunPath.ISHA_X) * s
+                val y = SunPath.HORIZON + SunPath.UNDER - SunPath.NIGHT_HIGH * kotlin.math.sin(Math.PI * s).toFloat()
+                if (s == 0f) trace.moveTo(x, y) else trace.lineTo(x, y)
+                if (s >= to) break
+                s = minOf(s + 0.01f, to)
+            }
+        }
+        brush.style = Paint.Style.STROKE
+        brush.strokeCap = Paint.Cap.ROUND
+        brush.strokeJoin = Paint.Join.ROUND
+        part(1f)
+        brush.color = palette.ivory.toInt()
+        brush.alpha = (74 * seen).toInt()
+        brush.strokeWidth = 1.4f
+        canvas.drawPath(trace, brush)
+        part(if (night) share else 1f)
+        fillWith(android.graphics.LinearGradient(SunPath.ISHA_X, 0f, SunPath.FAJR_X, 0f, intArrayOf(0xFF9FB9F2.toInt(), 0xFFCFE0FF.toInt(), palette.gold.toInt()), floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP))
+        brush.alpha = (225 * seen).toInt()
+        brush.strokeWidth = 2.4f
+        canvas.drawPath(trace, brush)
+        brush.shader = null
+        brush.style = Paint.Style.FILL
+        brush.alpha = 255
     }
 
     private fun clouds(canvas: Canvas, minute: Float, air: Air, colours: IntArray, sunlight: Float) {
@@ -218,11 +307,12 @@ class HorizonSky(context: Context, palette: Palette, look: Look) : Scene(context
         val sunrise = (now.times[1] - start).mod(SunPath.DAY)
         val maghrib = (now.times[4] - start).mod(SunPath.DAY)
         val parts = if (under) listOf(0 to sunrise, maghrib to total) else listOf(sunrise to maghrib)
+        val faint = if (under) (52 * (1f - nightSeen(minute))).toInt() else 92
         brush.style = Paint.Style.STROKE
         brush.strokeCap = Paint.Cap.ROUND
         brush.strokeJoin = Paint.Join.ROUND
         parts.forEach { (from, to) ->
-            line(canvas, start, from.toFloat(), to.toFloat(), palette.ivory.toInt(), if (under) 52 else 92, 1.4f)
+            line(canvas, start, from.toFloat(), to.toFloat(), palette.ivory.toInt(), faint, 1.4f)
             if (gone > from && gold > 0f) line(canvas, start, from.toFloat(), minOf(gone, to.toFloat()), palette.gold.toInt(), ((if (under) 150 else 235) * gold).toInt(), 2.4f)
         }
         brush.style = Paint.Style.FILL
@@ -312,10 +402,6 @@ class HorizonSky(context: Context, palette: Palette, look: Look) : Scene(context
     }
 
     private companion object {
-        /** Clear of the weather, the dhuhr label and the way itself. */
-        const val MOON_X = 352f
-        const val MOON_Y = 76f
-
         val CLOUDS = listOf(
             Triple(250f, 120f, 1.25f), Triple(820f, 150f, 1.0f), Triple(560f, 62f, 1.1f), Triple(1050f, 88f, 1.35f), Triple(60f, 176f, 0.9f),
             Triple(400f, 46f, 1.7f), Triple(700f, 40f, 1.8f), Triple(930f, 44f, 1.6f), Triple(140f, 52f, 1.8f), Triple(480f, 170f, 1.2f), Triple(690f, 112f, 1.5f),

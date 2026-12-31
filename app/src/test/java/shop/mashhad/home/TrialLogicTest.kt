@@ -355,7 +355,6 @@ class TrialLogicTest {
         assertTrue(path.y(1159) > SunPath.HORIZON)
         // Right to left, all day long.
         for (m in 338..1159) assertTrue(path.x(m) < path.x(m - 1))
-        assertTrue(path.night(1100)); assertTrue(path.night(120)); assertTrue(!path.night(700))
         // Berlin in June: isha close to midnight or past it. Names never touch and never leave the screen.
         listOf(makkah, listOf(160, 283, 788, 1050, 1293, 1432), listOf(160, 283, 788, 1050, 1293, 12), listOf(370, 497, 730, 830, 962, 1075)).forEach { times ->
             val xs = SunPath(times).labels()
@@ -363,7 +362,7 @@ class TrialLogicTest {
             assertTrue("$times $xs", xs.first() <= 900f && xs.last() >= 60f)
             for (m in 0 until 1440) {
                 val (at, share) = SunPath(times).sky(m)
-                assertTrue("$times $m $at $share", at in 0..8 && share in 0f..1f)
+                assertTrue("$times $m $at $share", at in 0..9 && share in 0f..1f)
                 assertTrue(SunPath(times).x(m) in 0f..960f)
             }
         }
@@ -379,6 +378,34 @@ class TrialLogicTest {
         for (m in 1..1440) { val s = path.sunlight(m.toFloat()); assertTrue("$m", Math.abs(s - last) < 0.05f); last = s }
         // The way to now is always forward and never a whole day.
         for (m in 0 until 1440) assertTrue("$m ${path.opening(m)}", m - path.opening(m) in 15f..1320f)
+    }
+
+    @Test
+    fun theLightNeverStandsStillAndComesBackFromIshaToFajr() {
+        // Berlin on the last day of 2026, the night the owner saw it wait at isha. Then June, and Makkah.
+        listOf(listOf(370, 497, 730, 830, 961, 1081), listOf(160, 283, 788, 1050, 1293, 12), listOf(337, 418, 744, 928, 1069, 1159)).forEach { times ->
+            val path = SunPath(times)
+            val fajr = times.first(); val isha = times.last(); val night = (fajr - isha).mod(1440)
+            // Isha on the left, fajr on the right, and always closer to fajr by night.
+            assertEquals(SunPath.ISHA_X, path.x(isha), 0.5f)
+            for (g in 1 until night) assertTrue("$times $g", path.x((isha + g) % 1440) > path.x((isha + g - 1) % 1440))
+            assertEquals(SunPath.FAJR_X, path.x(fajr), 0.5f)
+            // No jump anywhere: not in place, not in light, not in stars, not at midnight, not at a prayer.
+            for (m in 0 until 1440) {
+                val a = m.toFloat(); val b = (m + 1) % 1440 * 1f
+                assertTrue("$times x $m", Math.abs(path.x(a) - path.x(b)) < 5f)
+                assertTrue("$times y $m", Math.abs(path.y(a) - path.y(b)) < 4f)
+                listOf(path.starlight(a) - path.starlight(b), path.dawn(a) - path.dawn(b), path.dusk(a) - path.dusk(b), path.daylight(a) - path.daylight(b))
+                    .forEachIndexed { i, d -> assertTrue("$times light $i at $m: $d", Math.abs(d) < 0.05f) }
+            }
+            // No light in the east before fajr.
+            for (g in 1 until night) assertEquals(0f, path.dawn(((isha + g) % 1440).toFloat()), 0f)
+            // The part between two prayers is the one the gold card names.
+            val shown = times.map { "%02d:%02d".format(it / 60, it % 60) }
+            for (m in 0 until 1440) assertEquals("$times $m", Prayer.current(shown, m), path.step(m.toFloat()).from)
+        }
+        val now = SunPath(listOf(370, 497, 730, 830, 961, 1081)).step(316f)
+        assertEquals(5, now.from); assertEquals(0, now.to); assertTrue("${now.share}", now.share in 0.92f..0.94f)
     }
 
     @Test

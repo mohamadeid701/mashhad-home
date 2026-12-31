@@ -61,6 +61,9 @@ abstract class Scene(context: Context, protected val palette: Palette, protected
     /** From 0 to 1 while the scene, or a new prayer in it, comes in. */
     protected var enter = 1f
 
+    /** Whether it is the whole scene that comes in, and not only the next prayer in it. */
+    protected var opening = true
+
     protected val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     protected val box = RectF()
     protected val trace = Path()
@@ -83,8 +86,19 @@ abstract class Scene(context: Context, protected val palette: Palette, protected
         contentDescription = if (next.named) "${next.names.getOrElse(next.current) { "" }}. ${next.leftFor} ${next.left}" else next.hint
         // The first opening starts from the beginning of this part of the day, later ones from where the sun was.
         go(if (before == null || at.isNaN()) path.opening(next.minute) else at, next.minute.toFloat())
-        if (before == null || before.current != next.current) comeIn()
+        if (before == null || before.current != next.current) comeIn(before == null)
         changed(before, next)
+        invalidate()
+    }
+
+    /** One picture of the day played quickly: the light stands exactly at [minute], between two steps of the clock. */
+    fun play(next: Moment, minute: Float) {
+        val before = moment
+        travel?.cancel()
+        moment = next
+        at = minute
+        if (before?.current != next.current) comeIn(false)
+        if (before !== next) changed(before, next)
         invalidate()
     }
 
@@ -114,8 +128,9 @@ abstract class Scene(context: Context, protected val palette: Palette, protected
         }
     }
 
-    private fun comeIn() {
+    private fun comeIn(first: Boolean) {
         entering?.cancel()
+        opening = first
         if (calm) {
             enter = 1f
             return
@@ -156,6 +171,72 @@ abstract class Scene(context: Context, protected val palette: Palette, protected
     }
 
     protected abstract fun paint(canvas: Canvas, now: Moment?, minute: Float, bottom: Float)
+
+    // ---- The light on its way from one prayer to the next ----
+
+    /**
+     * The light of a prayer's lamp. The prayer that came in burns whole, and hands its light over little by little
+     * to the next one, until that one comes in and takes the rest. The gold card still says which prayer we are in.
+     */
+    protected fun lamp(i: Int): Float {
+        val now = moment ?: return 0f
+        if (!now.named) return 0f
+        val step = path.step(now.minute.toFloat())
+        val given = HANDED * step.share
+        val after = when (i) { step.from -> 1f - given; step.to -> given; else -> 0f }
+        val before = when {
+            opening -> 0f
+            i == step.from -> HANDED
+            i == (step.from + 5) % 6 -> 1f - HANDED
+            else -> 0f
+        }
+        return before + (after - before) * enter
+    }
+
+    /** How large the lamp or frame of a prayer stands: the present one grows as it comes in, and the last one goes back. */
+    protected fun rise(i: Int): Float {
+        val now = moment?.takeIf { it.named } ?: return 0f
+        return when {
+            i == now.current -> enter
+            !opening && i == (now.current + 5) % 6 -> 1f - enter
+            else -> 0f
+        }
+    }
+
+    /** Where the light stands on a look's own line, whose six places are given: on to the next, and by night back to fajr. */
+    protected fun along(minute: Float, place: (Int) -> Float): Float {
+        val step = path.step(minute)
+        return place(step.from) + (place(step.to) - place(step.from)) * step.share
+    }
+
+    /** Whether the light has passed this point of the line, from 0 to 1. What the last way left lit goes out within the hour. */
+    protected fun passed(x: Float, minute: Float, place: (Int) -> Float): Float {
+        val head = along(minute, place)
+        val night = path.step(minute).from == 5
+        val reach = ((if (night) head - x else x - head) / 26f + 0.5f).coerceIn(0f, 1f)
+        return maxOf(reach, (1f - path.sinceTurn(minute) / 60f).coerceIn(0f, 1f))
+    }
+
+    /** The light low in the east from fajr on, and in the west until isha. Wide and flat, as it lies on a horizon. */
+    protected fun twilight(canvas: Canvas, minute: Float, east: Float, west: Float, y: Float, strength: Float) {
+        fun low(x: Float, share: Float, tone: Int) {
+            if (share <= 0f) return
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.scale(1f, 0.52f)
+            glow(canvas, 0f, 0f, 330f, tone, (0xB0 * share * strength).toInt())
+            canvas.restore()
+        }
+        low(east, path.dawn(minute), 0xFFAE78)
+        low(west, path.dusk(minute), 0xFF9058)
+    }
+
+    /** The light in the air of this minute, for walls and backdrops: brighter as the sun climbs, deeper into the night. */
+    protected fun lit(colour: Int, minute: Float): Int {
+        val day = mix(colour, 0xBFD4EE, 0.17f * path.daylight(minute))
+        val deep = kotlin.math.sin(Math.PI * path.night(minute)).toFloat()
+        return mix(day, palette.night.toInt(), 0.42f * deep)
+    }
 
     // ---- Things more than one scene draws ----
 
@@ -295,8 +376,15 @@ abstract class Scene(context: Context, protected val palette: Palette, protected
         /** Used only to colour the sky while no city is chosen. */
         val PLAIN_DAY = listOf(5 * 60, 6 * 60 + 20, 12 * 60 + 10, 15 * 60 + 20, 18 * 60, 19 * 60 + 20)
 
-        /** The sky at fajr, sunrise, morning, dhuhr, asr, maghrib, isha, night, end of night, fajr: top, middle, horizon. */
+        /** How much of its light a lamp has handed on by the time the next prayer comes in. */
+        const val HANDED = 0.5f
+
+        /**
+         * The sky at fajr, dawn, sunrise, morning, dhuhr, asr, maghrib, isha, the dark of the night, its end, and
+         * fajr again: top, middle, horizon. The first light stands on the horizon at fajr, thin and pale.
+         */
         val HOURS = arrayOf(
+            intArrayOf(0x081029, 0x1A2A54, 0x4E5674),
             intArrayOf(0x0A1433, 0x24305F, 0x8E5863),
             intArrayOf(0x143058, 0x44547E, 0xCF8A60),
             intArrayOf(0x0C3762, 0x1A5586, 0x4C86AC),
@@ -305,8 +393,8 @@ abstract class Scene(context: Context, protected val palette: Palette, protected
             intArrayOf(0x1B1A47, 0x643262, 0xD56F4B),
             intArrayOf(0x080F2A, 0x18224C, 0x3A3560),
             intArrayOf(0x040817, 0x0A1534, 0x152850),
-            intArrayOf(0x040817, 0x0A1534, 0x152850),
-            intArrayOf(0x0A1433, 0x24305F, 0x8E5863),
+            intArrayOf(0x060C21, 0x0F1D44, 0x223763),
+            intArrayOf(0x081029, 0x1A2A54, 0x4E5674),
         )
     }
 }

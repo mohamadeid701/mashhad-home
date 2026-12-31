@@ -13,7 +13,8 @@ import android.graphics.Shader
 /**
  * The «المسجد» look: standing in the arcade around the courtyard, looking out. Six pointed arches, one for each
  * prayer, open onto the sky of this hour, in the weather of this hour. A lamp hangs in every arch, and the lamp of
- * the prayer we are in burns and lights the floor under it.
+ * the prayer we are in burns and lights the floor under it. It hands its light over slowly to the next one, and along
+ * the edge of the floor a light goes from the one to the other, by night all the way from isha back to fajr.
  * The clock stands in the middle, as in the picture the owner sent (2026-12-31).
  */
 @SuppressLint("ViewConstructor")
@@ -42,11 +43,14 @@ class ArcadeScene(context: Context, palette: Palette, look: Look) : Scene(contex
             stars(canvas, 80, 110f, stars)
             canvas.restore()
         }
+        twilight(canvas, minute, x(0) + 20f, x(5) - 20f, FLOOR - 16f, 1f - 0.6f * air.cover)
         brush.color = mix(palette.night.toInt(), skyAt(minute, air)[0], 0.35f)
         canvas.drawPath(town, brush)
 
+        // The wall takes the light of the hour.
+        val wallTone = lit(palette.dusk.toInt(), minute)
         // The wall of the arcade, with the arches cut out of it.
-        fillWith(LinearGradient(0f, 0f, 0f, FLOOR, intArrayOf(palette.dusk.toInt(), mix(palette.dusk.toInt(), palette.night.toInt(), 0.55f)), null, Shader.TileMode.CLAMP))
+        fillWith(LinearGradient(0f, 0f, 0f, FLOOR, intArrayOf(wallTone, mix(wallTone, palette.night.toInt(), 0.55f)), null, Shader.TileMode.CLAMP))
         canvas.drawPath(wall, brush)
         brush.shader = null
         canvas.save()
@@ -58,10 +62,10 @@ class ArcadeScene(context: Context, palette: Palette, look: Look) : Scene(contex
         canvas.restore()
         // Stones of two colours around every arch, and a gold line inside and outside them.
         brush.strokeWidth = 11f
-        brush.color = mix(palette.dusk.toInt(), palette.night.toInt(), 0.50f)
+        brush.color = mix(wallTone, palette.night.toInt(), 0.50f)
         canvas.drawPath(stones, brush)
         brush.pathEffect = bond
-        brush.color = mix(palette.dusk.toInt(), palette.gold.toInt(), 0.42f)
+        brush.color = mix(wallTone, palette.gold.toInt(), 0.42f)
         canvas.drawPath(stones, brush)
         brush.pathEffect = null
         brush.strokeWidth = 1.2f
@@ -72,20 +76,38 @@ class ArcadeScene(context: Context, palette: Palette, look: Look) : Scene(contex
 
         // The floor.
         gradient(canvas, 0f, FLOOR, 960f, bottom, intArrayOf(mix(palette.dome.toInt(), palette.night.toInt(), 0.15f), palette.night.toInt()), floatArrayOf(0f, 1f))
-        brush.color = shade(palette.gold, 0x66)
+        brush.color = shade(palette.gold, 0x4C)
         canvas.drawRect(0f, FLOOR, 960f, FLOOR + 1f, brush)
 
-        val current = now?.current?.takeIf { now.named } ?: -1
-        for (i in 0 until 6) lamp(canvas, x(i), if (i == current) enter else 0f)
+        for (i in 0 until 6) lamp(canvas, x(i), lamp(i))
         // By day the sun is brighter than any lamp.
-        if (current >= 0) light(canvas, x(current), enter * (0.55f + 0.45f * path.moonlight(minute)))
+        val strong = 0.55f + 0.45f * path.moonlight(minute)
+        for (i in 0 until 6) light(canvas, x(i), lamp(i) * strong)
+        if (now != null && now.named) edge(canvas, minute)
         if (now == null) return
         if (now.named) now.names.indices.forEach { prayer(canvas, now, it, x(it), 214f) }
         countLine(canvas, now, 480f, 300f)
     }
 
+    /** The edge of the floor: lit as far as the time has come, with the light itself at its head. */
+    private fun edge(canvas: Canvas, minute: Float) {
+        val head = along(minute) { x(it) }
+        val night = path.step(minute).from == 5
+        val old = (1f - path.sinceTurn(minute) / 60f).coerceIn(0f, 1f)
+        if (old > 0f) {
+            brush.color = shade(palette.gold, (0xD8 * old).toInt())
+            canvas.drawRect(0f, FLOOR - 0.6f, 960f, FLOOR + 1.6f, brush)
+        }
+        brush.color = shade(palette.gold, 0xD8)
+        if (night) canvas.drawRect(0f, FLOOR - 0.6f, head, FLOOR + 1.6f, brush) else canvas.drawRect(head, FLOOR - 0.6f, 960f, FLOOR + 1.6f, brush)
+        glow(canvas, head, FLOOR + 0.5f, 54f, 0xFFDFA0, 0xD8)
+        brush.color = 0xFFFFF8E4.toInt()
+        canvas.drawCircle(head, FLOOR + 0.5f, 3.9f, brush)
+    }
+
     /** The light of the burning lamp: in the arch, on its stones, and across the floor in front of it. */
     private fun light(canvas: Canvas, x: Float, strength: Float) {
+        if (strength <= 0f) return
         glow(canvas, x, 168f, 170f, 0xFFC46A, (0xA0 * strength).toInt())
         // A pool of it lies on the floor, flat as a floor is seen from standing height.
         canvas.save()

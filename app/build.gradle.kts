@@ -12,8 +12,8 @@ android {
         // Android 5.0. Satellite receivers and cheap boxes often run Android 7 or older.
         minSdk = 21
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.8.1"
+        versionCode = 31
+        versionName = "0.8.2"
     }
 
     buildTypes {

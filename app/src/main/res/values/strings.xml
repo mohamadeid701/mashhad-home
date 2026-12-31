@@ -142,5 +142,6 @@
     <string name="hours_minutes">%1$d س %2$02d د</string>
     <string name="look_horizon">الأفق</string>
     <string name="menu">القائمة</string>
+    <string name="play_day">شوف اليوم كامل</string>
     <string name="menu_adhkar">الأذكار وآية اليوم</string>
 </resources>
