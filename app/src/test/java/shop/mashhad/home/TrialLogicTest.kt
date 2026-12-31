@@ -54,7 +54,7 @@ class TrialLogicTest {
         assertTrue(old.lanternsMove)
         // An id this version does not know falls back instead of failing.
         assertEquals(Palette.DEFAULT, Palette.byId("blue"))
-        assertEquals(listOf("mashhad", "purple", "green", "navy", "wine"), Palette.entries.map { it.id })
+        assertEquals(listOf("mashhad", "purple", "green", "navy", "wine", "mosque"), Palette.entries.map { it.id })
         // A box that never chose a look opens on the Mashhad one.
         assertEquals(Palette.MASHHAD, Palette.DEFAULT)
         assertTrue(Palette.entries.filter { it.ramadan }.size == 4)

@@ -26,8 +26,9 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.7.4` (version 0.7.4), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.4.md first.
-`trial/0.7.3` remains the previous trial.
+Phase 1 trial is on branch `trial/0.7.5` (version 0.7.5), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.5.md first.
+`trial/0.7.4` remains the previous trial.
+- A sixth look, «المسجد» (`Palette.MOSQUE`), has its own layout in `showMosqueHome`: clock in the middle, prayer card with `MosqueArt`, apps in a glass bar. It came from a picture the owner sent as a layout reference.
 - The owner's real box (Android TV) accepts the home choice and forgets it after a restart. «الفتح مع تشغيل البوكس» is the main path; the home-choice row is last. Settings end with a report of the last start.
 - A long press on an app tile moves it along the row or opens Android's uninstall question. The order is saved in `HomeStore.appOrder`.
 - The Mashhad look now sits on the star lattice (`StarLattice`); the cinema picture is a choice in settings. The top line keeps one button, settings; adhkar open from inside it (owner, 2026-12-31).

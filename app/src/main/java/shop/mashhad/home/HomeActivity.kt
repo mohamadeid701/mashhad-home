@@ -49,6 +49,8 @@ class HomeActivity : Activity() {
     private var dhikr: DhikrArch? = null
     private var dailyCard: DailyCard? = null
     private var clockView: TextView? = null
+    /** The same time in the other form (12 or 24 hours), under the big clock of the mosque look. */
+    private var clockAltView: TextView? = null
     private var dateView: TextView? = null
     private var hijriView: TextView? = null
     private var prayerBoard: PrayerBoard? = null
@@ -79,6 +81,7 @@ class HomeActivity : Activity() {
             dateFormat.timeZone = zone
             // The big clock is the box's own clock. The prayer card names its city itself.
             clockView?.text = (if (state.clock12) clock12 else clock24).format(now)
+            clockAltView?.text = (if (state.clock12) clock24 else clock12).format(now)
             dateView?.text = dateFormat.format(now)
             hijriView?.text = Hijri.format(LocalDate.now(), state.hijriShift)
             prayerBoard?.let { showPrayerTimes(it) }
@@ -144,7 +147,8 @@ class HomeActivity : Activity() {
             }
         } else {
             lanterns = emptyList()
-            if (!store.load().cinema) stage.addView(StarLattice(this, Look.palette), match())
+            if (Look.palette.mosque) stage.addView(Rosettes(this, Look.palette), match())
+            else if (!store.load().cinema) stage.addView(StarLattice(this, Look.palette), match())
             // Or the same backdrop as the Mashhad app, by choice in settings.
             else stage.addView(ImageView(this).apply {
                 setImageResource(R.drawable.cinema_background)
@@ -388,6 +392,11 @@ class HomeActivity : Activity() {
         // While a list or settings is open, the screen behind stays visible but out of the remote's reach.
         home.descendantFocusability = if (overlay == null) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
         val state = store.load()
+        clockAltView = null
+        if (Look.palette.mosque) {
+            showMosqueHome(state, focusedApp)
+            return
+        }
         val page = column().apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             // Inside the part of the picture every TV shows (about 5% is lost at each edge on some sets).
@@ -451,18 +460,158 @@ class HomeActivity : Activity() {
             marginEnd = -dp(40)
         })
 
+        wireHome(page, settings, focusedApp)
+    }
+
+    /** The remote has two lines: the buttons on top, and the apps. The screen opens on Mashhad. */
+    private fun wireHome(page: View, settings: View, focusedApp: String?) {
         val appButtons = ArrayList<View>()
         collectTagged(page, TAG_APP, appButtons)
-        // The cards are display only, so the remote has two lines: the settings button, and the apps.
         appButtons.forEach { it.nextFocusUpId = settings.id }
         settings.nextFocusDownId = appButtons.firstOrNull()?.id ?: settings.id
         if (overlay == null) {
-            // The screen opens on Mashhad, the first tile. Wait for layout: the row can only place
-            // itself on a tile once its width is known, and asking earlier leaves the tile off screen.
+            // Wait for layout: the row can only place itself on a tile once its width is known,
+            // and asking earlier leaves the tile off screen.
             val start = appTiles[focusedApp] ?: appButtons.firstOrNull()
             if (start == null) settings.requestFocus() else start.post { if (overlay == null) start.requestFocus() }
         }
         startClock()
+    }
+
+    /**
+     * The mosque look (owner's picture, 2026-12-31): the clock and the dates in the middle, the text of the day
+     * with the two buttons on the right, the prayer card with a mosque at dusk on the left, the apps in a glass bar.
+     */
+    private fun showMosqueHome(state: HomeState, focusedApp: String?) {
+        val page = column().apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(40), dp(27), dp(40), dp(22))
+        }
+        home.addView(page, match())
+        val top = row()
+
+        // Right: the ayah or hadith of the day, and under it the two buttons.
+        val settings = textButton(getString(R.string.settings), small = true) { openSettings(0) }.apply { tag = TAG_SETTINGS }
+        val adhkar = textButton(getString(R.string.adhkar), small = true) { openAdhkar(0, ::backHome) }
+        val side = card(column()).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        if (state.showDaily) {
+            val head = row().apply { gravity = Gravity.CENTER_VERTICAL }
+            head.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(9), dp(9)))
+            val title = label("", 15f, Look.GOLD, true)
+            head.addView(title, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8); marginEnd = dp(8) })
+            head.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(9), dp(9)))
+            side.addView(head, LinearLayout.LayoutParams(WRAP, WRAP))
+            val text = scripture(18f, 5).apply { gravity = Gravity.CENTER }
+            side.addView(text, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(2) })
+            val source = label("", 11f, Look.MUTED, false)
+            side.addView(source, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(10) })
+            val today = LocalDate.now()
+            dailyCard = DailyCard(title, text, source, Daily.ayahOf(today), Daily.hadithOf(today)).also { fill(it) }
+        } else {
+            side.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        }
+        val buttons = row().apply { gravity = Gravity.CENTER }
+        buttons.addView(adhkar)
+        buttons.addView(space(8))
+        buttons.addView(settings)
+        side.addView(buttons, LinearLayout.LayoutParams(WRAP, WRAP))
+        top.addView(side, LinearLayout.LayoutParams(dp(250), MATCH))
+
+        // Middle: the clock, the same time in the other form, the two dates, and the weather.
+        val middle = column().apply { gravity = Gravity.CENTER }
+        clockView = label("--:--", 76f, Look.GOLD, true)
+        middle.addView(clockView, LinearLayout.LayoutParams(WRAP, WRAP))
+        clockAltView = label("", 20f, Look.IVORY, false)
+        middle.addView(clockAltView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
+        dateView = label("", 17f, Look.IVORY, false)
+        middle.addView(dateView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(12) })
+        hijriView = label("", 17f, Look.GOLD, false)
+        middle.addView(hijriView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
+        val weather = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        val degrees = label("", 20f, Look.IVORY, true)
+        val sky = label("", 14f, Look.IVORY, false)
+        val place = label("", 12f, Look.MUTED, false)
+        weather.addView(degrees)
+        weather.addView(sky, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
+        weather.addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
+        weatherBoard = WeatherBoard(weather, degrees, sky, place)
+        middle.addView(weather, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(12) })
+        top.addView(middle, LinearLayout.LayoutParams(0, MATCH, 1f))
+
+        // Left: the prayer card.
+        if (state.showPrayer) top.addView(mosquePrayerCard(state), LinearLayout.LayoutParams(dp(330), MATCH))
+        else top.addView(View(this), LinearLayout.LayoutParams(dp(330), MATCH))
+        page.addView(top, LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+        page.addView(gap(16))
+        val bar = FrameLayout(this).apply {
+            background = look.panel(22)
+            clipToOutline = true
+            outlineProvider = rounded(22)
+        }
+        bar.addView(appRow(state), FrameLayout.LayoutParams(MATCH, WRAP))
+        page.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        wireHome(page, settings, focusedApp)
+        val tiles = ArrayList<View>()
+        collectTagged(page, TAG_APP, tiles)
+        tiles.firstOrNull()?.let { adhkar.nextFocusDownId = it.id }
+    }
+
+    /** The prayer card of the mosque look: the picture beside the current prayer, and all the times under them. */
+    private fun mosquePrayerCard(state: HomeState): View {
+        val city = Cities.byId(state.cityId)
+        val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
+        val card = card(column())
+        val art = MosqueArt(this).apply {
+            clipToOutline = true
+            outlineProvider = rounded(12)
+        }
+        if (city == null) {
+            card.addView(art, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            val hint = if (country == null) getString(R.string.pick_country) else "${country.name} · ${getString(R.string.pick_city)}"
+            card.addView(label(hint, 17f, Look.GOLD, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10) })
+            card.addView(label(getString(R.string.choose_in_settings), 12f, Look.MUTED, false))
+            return card
+        }
+        val upper = row()
+        val words = column().apply { gravity = Gravity.CENTER_VERTICAL }
+        val place = label("", 11f, Look.MUTED, false)
+        words.addView(place)
+        val current = label("", 21f, Look.IVORY, true)
+        words.addView(current, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) })
+        val leftFor = label("", 12f, Look.MUTED, false)
+        words.addView(leftFor, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10) })
+        val left = label("", 27f, Look.GOLD, true)
+        words.addView(left)
+        upper.addView(words, LinearLayout.LayoutParams(0, MATCH, 1f))
+        upper.addView(art, LinearLayout.LayoutParams(dp(150), MATCH).apply { marginStart = dp(10) })
+        card.addView(upper, LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+        val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha)
+        val cells = ArrayList<LinearLayout>()
+        val nameViews = ArrayList<TextView>()
+        val timeViews = ArrayList<TextView>()
+        val table = row()
+        names.forEach { name ->
+            val cell = column().apply { gravity = Gravity.CENTER }
+            val nameView = label(getString(name), 11f, Look.MUTED, false)
+            val timeView = label("--:--", 14f, Look.IVORY, true)
+            cell.addView(nameView)
+            cell.addView(timeView)
+            cells += cell
+            nameViews += nameView
+            timeViews += timeView
+            table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(2) })
+        }
+        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(10) })
+        val board = PrayerBoard(city, state.prayerMethod(city), state.hanafiAsr(city), names.map { getString(it) }, cells, nameViews, timeViews, current, leftFor, left, place, listOfNotNull(country?.name, city.name).joinToString(" · "))
+        prayerBoard = board
+        showPrayerTimes(board)
+        return card
     }
 
     /** The ayah and the hadith of today, turning between the two. The full text is under «الأذكار». */
@@ -943,7 +1092,7 @@ class HomeActivity : Activity() {
         rows += Setting(getString(R.string.set_look), lookName(state.palette)) {
             change(state.copy(paletteId = looks[(looks.indexOf(state.palette) + 1) % looks.size].id))
         }
-        if (!state.palette.ramadan) {
+        if (!state.palette.ramadan && !state.palette.mosque) {
             rows += Setting(getString(R.string.set_backdrop), getString(if (state.cinema) R.string.backdrop_cinema else R.string.backdrop_islamic)) {
                 change(state.copy(cinema = !state.cinema))
             }
@@ -1028,6 +1177,7 @@ class HomeActivity : Activity() {
         Palette.GREEN -> getString(R.string.look_ramadan, getString(R.string.colour_green))
         Palette.NAVY -> getString(R.string.look_ramadan, getString(R.string.colour_navy))
         Palette.WINE -> getString(R.string.look_ramadan, getString(R.string.colour_wine))
+        Palette.MOSQUE -> getString(R.string.look_mosque)
     }
 
     /** Redraws the home screen behind settings after a choice. A new look needs a new backdrop too. */

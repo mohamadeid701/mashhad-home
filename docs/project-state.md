@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.7.4 on branch `trial/0.7.4` (0.7.3 stays on `trial/0.7.3`)
+**Version**: 0.7.5 on branch `trial/0.7.5` (0.7.4 stays on `trial/0.7.4`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -100,6 +100,10 @@
 ## 0.7.4 (2026-12-31, branch `trial/0.7.4`)
 - The owner's box forgets the home choice after a restart. Open-at-boot is now the main path, offered right after the home choice, and settings show a report of the last start.
 - Long press on an app: move it or uninstall it.
+
+## 0.7.5 (2026-12-31, branch `trial/0.7.5`)
+- A sixth look, «المسجد», from the owner's reference picture.
+- Still open: the launcher does not come back after a restart on the owner's box. Waiting for the report line at the bottom of settings, and for his word on an accessibility service.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

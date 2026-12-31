@@ -307,3 +307,127 @@ class StarMark(context: Context, private val color: Int) : View(context) {
         canvas.drawPath(path, brush)
     }
 }
+
+/**
+ * The backdrop of the mosque look: deep teal, with two large rosettes of Islamic geometry on either side
+ * of the clock, in faint gold. Painted once.
+ */
+@SuppressLint("ViewConstructor")
+class Rosettes(context: Context, private val palette: Palette) : View(context) {
+    private var picture: Bitmap? = null
+    private val stretch = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val whole = android.graphics.Rect()
+
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        if (w <= 0 || h <= 0) return
+        val pw = w.coerceIn(1, 1280)
+        val ph = (pw * h.toLong() / w).toInt().coerceAtLeast(1)
+        picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.RGB_565).also { paint(Canvas(it), pw, ph) }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        whole.set(0, 0, width, height)
+        picture?.let { canvas.drawBitmap(it, null, whole, stretch) }
+    }
+
+    private fun paint(canvas: Canvas, w: Int, h: Int) {
+        val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        brush.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), palette.dusk.toInt(), palette.night.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), brush)
+        canvas.scale(w / 960f, h / 540f)
+        brush.shader = RadialGradient(480f, 170f, 420f, 0x2EE9C987, 0x00E9C987, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 960f, 540f, brush)
+
+        val gold = palette.gold.toInt() and 0xFFFFFF
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+        }
+        // Each rosette: sixteen long petals turned around one centre, and three rings.
+        listOf(300f to 0x3A, 660f to 0x3A).forEach { (cx, alpha) ->
+            line.color = gold or (alpha shl 24)
+            val petal = android.graphics.RectF(cx - 22f, 170f - 120f, cx + 22f, 170f)
+            repeat(16) { i ->
+                canvas.save()
+                canvas.rotate(i * 22.5f, cx, 170f)
+                canvas.drawOval(petal, line)
+                canvas.restore()
+            }
+            canvas.drawCircle(cx, 170f, 120f, line)
+            canvas.drawCircle(cx, 170f, 62f, line)
+            line.color = gold or (0x22 shl 24)
+            canvas.drawCircle(cx, 170f, 134f, line)
+        }
+    }
+}
+
+/**
+ * A mosque at dusk, for the prayer card of the mosque look: sky, crescent, stars, domes and minarets in
+ * silhouette with lit windows. Drawn here from plain shapes, so it weighs nothing and belongs to us.
+ */
+class MosqueArt(context: Context) : View(context) {
+    private val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val path = Path()
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        brush.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF1B1446.toInt(), 0xFF5B2A6E.toInt(), 0xFFE08A4A.toInt(), 0xFFF6C36B.toInt()), floatArrayOf(0f, 0.45f, 0.85f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, brush)
+        brush.shader = null
+        // Design space 300 x 200, as wide as the picture and standing on its bottom edge.
+        val s = w / 300f
+        canvas.save()
+        canvas.translate((w - 300f * s) / 2f, h - 200f * s)
+        canvas.scale(s, s)
+
+        brush.color = 0xFFFFF3D6.toInt()
+        val random = Random(7)
+        repeat(26) {
+            brush.alpha = 90 + random.nextInt(150)
+            canvas.drawCircle(random.nextFloat() * 300f, -260f + random.nextFloat() * 350f, 1.2f + random.nextFloat() * 1.4f, brush)
+        }
+        // The crescent: a pale disc with a sky-coloured disc over its side.
+        brush.color = 0xFFFFF0C2.toInt()
+        canvas.drawCircle(210f, -120f, 22f, brush)
+        brush.color = 0xFF3A1F5E.toInt()
+        canvas.drawCircle(220f, -126f, 19f, brush)
+
+        val stone = 0xFF1A1238.toInt()
+        brush.color = stone
+        // Four minarets, the outer two taller.
+        listOf(38f to 60f, 92f to 86f, 208f to 86f, 262f to 60f).forEach { (x, top) ->
+            canvas.drawRect(x - 5f, top + 14f, x + 5f, 200f, brush)
+            canvas.drawRect(x - 8f, top + 30f, x + 8f, top + 35f, brush)
+            path.reset()
+            path.moveTo(x - 6f, top + 14f); path.lineTo(x, top); path.lineTo(x + 6f, top + 14f); path.close()
+            canvas.drawPath(path, brush)
+        }
+        // The wall, the great dome on its drum, and a smaller dome on each side.
+        canvas.drawRect(50f, 150f, 250f, 200f, brush)
+        canvas.drawRect(112f, 118f, 188f, 152f, brush)
+        canvas.drawOval(108f, 76f, 192f, 160f, brush)
+        canvas.drawRect(148.5f, 62f, 151.5f, 80f, brush)
+        canvas.drawOval(60f, 128f, 108f, 176f, brush)
+        canvas.drawOval(192f, 128f, 240f, 176f, brush)
+
+        // Lit door and windows, pointed at the top.
+        brush.color = 0xFFFFC56B.toInt()
+        fun arch(cx: Float, bottom: Float, half: Float, height: Float) {
+            path.reset()
+            path.moveTo(cx - half, bottom)
+            path.lineTo(cx - half, bottom - height * 0.6f)
+            path.quadTo(cx - half, bottom - height, cx, bottom - height)
+            path.quadTo(cx + half, bottom - height, cx + half, bottom - height * 0.6f)
+            path.lineTo(cx + half, bottom)
+            path.close()
+            canvas.drawPath(path, brush)
+        }
+        arch(150f, 200f, 13f, 40f)
+        listOf(72f, 96f, 204f, 228f).forEach { arch(it, 192f, 6f, 24f) }
+        listOf(124f, 176f).forEach { arch(it, 192f, 6f, 28f) }
+        listOf(132f, 150f, 168f).forEach { arch(it, 146f, 4f, 16f) }
+        canvas.restore()
+    }
+}

@@ -15,12 +15,15 @@ enum class Palette(
     val muted: Long,
     /** Night sky, lanterns and the dhikr arch instead of the cinema backdrop. */
     val ramadan: Boolean = true,
+    /** The mosque look: the clock in the middle, the prayer card with a mosque at dusk, the apps in a glass bar. */
+    val mosque: Boolean = false,
 ) {
     MASHHAD("mashhad", 0xFF020816, 0xFF1B3460, 0xFF0D1A33, 0xFFE6BC6A, 0xFFF5F6FA, 0xFF9AA6C0, ramadan = false),
     PURPLE("purple", 0xFF190A2C, 0xFF43195C, 0xFF5B2472, 0xFFF4C766, 0xFFFFF4E2, 0xFFD3B9DC),
     GREEN("green", 0xFF031D17, 0xFF0B4A3A, 0xFF11604C, 0xFFF2C763, 0xFFFFF6E4, 0xFFB3D6C8),
     NAVY("navy", 0xFF040B20, 0xFF123069, 0xFF1A4288, 0xFFF2C360, 0xFFFFF6E4, 0xFFB2C3E6),
     WINE("wine", 0xFF24060F, 0xFF64162C, 0xFF81203C, 0xFFF6CB6E, 0xFFFFF4E4, 0xFFE3BCC2),
+    MOSQUE("mosque", 0xFF05121A, 0xFF12384A, 0xFF0E2A36, 0xFFE9C987, 0xFFFBF3E0, 0xFFA9BDC2, ramadan = false, mosque = true),
     ;
 
     /** A colour on the way from night to dusk, with its own transparency. */

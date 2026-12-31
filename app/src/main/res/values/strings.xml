@@ -128,4 +128,5 @@
     <string name="app_move_hint">حرّكه بالسهمين يمين ويسار، ثم اضغط موافق</string>
     <string name="app_first">اجعله الأول بعد مشهد</string>
     <string name="app_remove">احذف التطبيق من البوكس</string>
+    <string name="look_mosque">المسجد</string>
 </resources>
