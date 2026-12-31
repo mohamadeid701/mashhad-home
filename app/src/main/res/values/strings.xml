@@ -133,11 +133,12 @@
     <string name="home_key_description">يفتح مشهد هوم عند ضغط زر Home وعند تشغيل البوكس. يرى زر Home واسم التطبيق الظاهر فقط. لا يقرأ ما على الشاشة، ولا يحفظ شيئاً ولا يرسله.</string>
     <string name="set_home_key">زر Home يفتح مشهد هوم</string>
     <string name="home_key_title">اجعل زر Home يفتح مشهد هوم</string>
-    <string name="home_key_1">1. في الصفحة التالية ادخل إلى «إمكانية الوصول» (Accessibility)</string>
+    <string name="home_key_1">1. في الصفحة التالية ابحث عن «إمكانية الوصول»، وقد تكون داخل «تفضيلات الجهاز»</string>
     <string name="home_key_2">2. اختر «مشهد هوم: زر Home» وفعّله</string>
     <string name="home_key_3">3. وافق على سؤال البوكس، ثم اضغط رجوع حتى تعود إلى هنا</string>
     <string name="home_key_note">سيعرض البوكس تحذيراً عاماً يظهر مع أي خدمة من هذا النوع.</string>
     <string name="home_key_limit">مشهد هوم يرى زر Home واسم التطبيق الظاهر فقط. لا يقرأ ما على الشاشة، ولا يحفظ شيئاً ولا يرسله. وإن كان الخيار رمادياً: معلومات التطبيق ← النقاط الثلاث ← السماح بالإعدادات المحظورة.</string>
     <string name="home_key_hint">من إعدادات البوكس: إمكانية الوصول ← مشهد هوم: زر Home</string>
     <string name="box_settings">إعدادات البوكس</string>
+    <string name="hours_minutes">%1$d س %2$02d د</string>
 </resources>

@@ -790,7 +790,7 @@ class HomeActivity : Activity() {
         board.current.text = if (current == SUNRISE) getString(R.string.after_sunrise) else getString(R.string.time_of, board.titles[current])
         board.leftFor.text = getString(R.string.left_for, board.titles[nextCell])
         board.left.text = if (next.minutes < 60) getString(R.string.minutes, next.minutes)
-        else String.format(Locale.ROOT, "%d:%02d", next.minutes / 60, next.minutes % 60)
+        else getString(R.string.hours_minutes, next.minutes / 60, next.minutes % 60)
     }
 
     /** Mashhad first, then every other app by name. */
@@ -1319,9 +1319,20 @@ class HomeActivity : Activity() {
      */
     private fun offerHomeKey() {
         showGuide(R.string.home_key_title, listOf(R.string.home_key_1, R.string.home_key_2, R.string.home_key_3), R.string.home_key_limit) {
-            val screens = listOf(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), Intent(android.provider.Settings.ACTION_SETTINGS))
+            // On the owner's box the standard accessibility screen opened nothing (2026-12-31). A TV box keeps
+            // that page inside its own settings app, so its known pages are tried by name first, and only the
+            // ones the box really has. The last one is the box's settings, where the page is found by hand.
+            fun page(pkg: String, cls: String) = Intent().setClassName(pkg, cls)
+            val screens = listOf(
+                page("com.android.tv.settings", "com.android.tv.settings.accessibility.AccessibilityActivity"),
+                page("com.android.tv.settings", "com.android.tv.settings.system.AccessibilityActivity"),
+                page("com.android.settings", "com.android.settings.Settings\$AccessibilitySettingsActivity"),
+                Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                Intent(android.provider.Settings.ACTION_SETTINGS),
+            )
             val opened = screens.any { screen ->
                 try {
+                    if (screen.component != null && packageManager.resolveActivity(screen, 0) == null) return@any false
                     startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     true
                 } catch (_: RuntimeException) {

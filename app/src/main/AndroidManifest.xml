@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <queries>
+        <!-- Only to find the box's own accessibility page by name. -->
+        <package android:name="com.android.tv.settings" />
+        <package android:name="com.android.settings" />
         <package android:name="com.mashhadmax.tv" />
         <package android:name="com.mashhadmax.tv.play" />
         <package android:name="com.mashhadmax.tv.lab" />

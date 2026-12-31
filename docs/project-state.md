@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.7.6 on branch `trial/0.7.6` (0.7.5 stays on `trial/0.7.5`)
+**Version**: 0.7.7 on branch `trial/0.7.7` (0.7.6 stays on `trial/0.7.6`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
