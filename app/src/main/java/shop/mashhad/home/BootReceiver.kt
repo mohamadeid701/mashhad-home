@@ -19,7 +19,8 @@ import android.os.Looper
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != QUICKBOOT && action != HTC_QUICKBOOT) return
+        // After the launcher has updated itself Android closes it, so it comes back the same way.
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != QUICKBOOT && action != HTC_QUICKBOOT && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val app = context.applicationContext
         HomeActivity.userActed = false
         // Held open until the last look: once released, Android may freeze the app while it is covered.

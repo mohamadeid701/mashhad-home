@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.7.1 on branch `trial/0.7.1` (0.7.0 stays on `trial/0.7.0`)
+**Version**: 0.7.2 on branch `trial/0.7.2` (0.7.1 stays on `trial/0.7.1`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -86,6 +86,12 @@
 - Boot: opens after one second, looks again at 6, 12 and 25 seconds, stops at the first key press.
 - TV inputs through Android's TV framework, as a tile and in «ابدأ على». Unseen on a device with inputs.
 - Open: power-off from the remote (untested), and an accessibility service for the Home button (owner decides).
+
+## 0.7.2 (2026-12-31, branch `trial/0.7.2`)
+- First run on the owner's real box (0.7.1 by Downloader from `mashhad.shop/download/home71.apk`).
+- Cards are display only. The Arabic guide now comes before the system screen. The trial updates itself from `mashhad.shop/download/home.txt`.
+- Open for the owner: move the update address to mashhadmax.com, where to keep the trial signing key, and no self-update in a Play edition.
+- Self-install was never run on a device.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

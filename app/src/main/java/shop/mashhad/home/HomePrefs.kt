@@ -21,6 +21,8 @@ data class HomeState(
     val showWeather: Boolean = true,
     /** The app the box opens on after it starts, such as a receiver's satellite channels. Empty: the home screen. */
     val startPackage: String = "",
+    /** Whether the launcher fetches its own newer versions. */
+    val autoUpdate: Boolean = true,
 ) {
     val palette: Palette get() = Palette.byId(paletteId)
 
@@ -47,6 +49,7 @@ data class HomeState(
         if (showDaily) "1" else "0",
         if (showWeather) "1" else "0",
         startPackage,
+        if (autoUpdate) "1" else "0",
     ).joinToString("\n")
 
     companion object {
@@ -75,6 +78,7 @@ data class HomeState(
                 showDaily = p.getOrNull(11) != "0",
                 showWeather = p.getOrNull(12) != "0",
                 startPackage = p.getOrNull(13).orEmpty(),
+                autoUpdate = p.getOrNull(14) != "0",
             )
         }
     }

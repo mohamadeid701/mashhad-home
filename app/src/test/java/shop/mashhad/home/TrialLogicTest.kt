@@ -297,4 +297,22 @@ class TrialLogicTest {
         assertEquals(Weather.QUICK_RETRY, Weather.retryAfter(5))
         assertEquals(Weather.RETRY_AFTER, Weather.retryAfter(6))
     }
+
+    @Test
+    fun anUpdateIsTakenOnlyFromOurOwnHostsAndOnlyWhenNewer() {
+        val sha = "0a3f164e936af8c25d9ca04a2165fd641f41309b183e8fca75dcf25d2273956d"
+        val offer = Updater.parse("code=21\nname=0.7.2\nurl=https://mashhad.shop/download/home72.apk\nsha256=$sha\n")!!
+        assertEquals(21, offer.code)
+        assertEquals("0.7.2", offer.name)
+        assertTrue(Updater.newer(offer, 20))
+        assertTrue(!Updater.newer(offer, 21))
+        assertEquals(null, Updater.parse("code=21\nurl=http://mashhad.shop/a.apk\nsha256=$sha"))
+        assertEquals(null, Updater.parse("code=21\nurl=https://example.com/a.apk\nsha256=$sha"))
+        assertEquals(null, Updater.parse("code=21\nurl=https://mashhad.shop.evil.com/a.apk\nsha256=$sha"))
+        assertEquals(null, Updater.parse("code=21\nurl=https://mashhad.shop/a.apk\nsha256=abc"))
+        assertEquals(null, Updater.parse("<html>not found</html>"))
+        assertEquals(true, HomeState.decode("1\n1\nmakkah").autoUpdate)
+        val off = HomeState(autoUpdate = false)
+        assertEquals(off, HomeState.decode(off.encode()))
+    }
 }

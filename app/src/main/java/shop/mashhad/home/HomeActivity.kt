@@ -153,6 +153,7 @@ class HomeActivity : Activity() {
         if (overlay == null) refreshHome()
         openStartApp()
         askOpenAtBoot()
+        if (store.load().autoUpdate) Updater.check(this)
         startClock()
         moveLanterns()
         handler.removeCallbacks(turn)
@@ -396,15 +397,10 @@ class HomeActivity : Activity() {
         startClock()
     }
 
-    /** The ayah and the hadith of today, turning between the two. OK opens them in full. */
+    /** The ayah and the hadith of today, turning between the two. The full text is under «الأذكار». */
     private fun dayCard(): View {
-        val card = card(column()).apply {
-            isFocusable = true
-            isFocusableInTouchMode = true
-            tag = TAG_CARD_BUTTON
-            setOnFocusChangeListener { view, focused -> view.background = look.card(focused) }
-            setOnClickListener { openToday(::backHome) }
-        }
+        // Shown only: the remote does not stop on it (owner, 2026-12-31). The full text is under «الأذكار».
+        val card = card(column())
         val top = row().apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(View(this).apply { background = look.bar() }, LinearLayout.LayoutParams(dp(4), dp(19)))
         val title = label("", 20f, Look.IVORY, true)
@@ -438,20 +434,13 @@ class HomeActivity : Activity() {
 
     /**
      * The prayer card. On top: which prayer time it is now, and how long is left until the next one.
-     * Below: all the times, with the current one marked. OK on the card changes the place.
+     * Below: all the times, with the current one marked.
      */
     private fun prayerCard(state: HomeState): View {
         val city = Cities.byId(state.cityId)
         val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
-        val card = card(column()).apply {
-            isFocusable = true
-            isFocusableInTouchMode = true
-            tag = TAG_CARD_BUTTON
-            setOnFocusChangeListener { view, focused -> view.background = look.card(focused) }
-            setOnClickListener {
-                if (country != null && city == null) openCities(country.id, ::backHome) { backHome() } else openCountries(::backHome) { backHome() }
-            }
-        }
+        // Shown only: the remote does not stop on it (owner, 2026-12-31). The place is chosen in settings.
+        val card = card(column())
         val top = row().apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(heading(getString(R.string.prayer), 18f), LinearLayout.LayoutParams(0, WRAP, 1f))
         card.addView(top)
@@ -459,7 +448,7 @@ class HomeActivity : Activity() {
             val hint = if (country == null) getString(R.string.pick_country) else "${country.name} · ${getString(R.string.pick_city)}"
             card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
             card.addView(label(hint, 20f, Look.GOLD, true))
-            card.addView(label(getString(R.string.ok_to_choose), 13f, Look.MUTED, false))
+            card.addView(label(getString(R.string.choose_in_settings), 13f, Look.MUTED, false))
             card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
             return card
         }
@@ -906,6 +895,10 @@ class HomeActivity : Activity() {
             backHome()
             offerOpenAtBoot()
         }
+        rows += Setting(getString(R.string.set_update), getString(if (state.autoUpdate) R.string.enabled else R.string.off)) {
+            change(state.copy(autoUpdate = !state.autoUpdate))
+            if (!state.autoUpdate) Updater.check(this, force = true)
+        }
         rows += Setting(getString(R.string.set_clock), getString(if (state.clock12) R.string.clock_12 else R.string.clock_24)) {
             change(state.copy(clock12 = !state.clock12))
         }
@@ -1046,14 +1039,15 @@ class HomeActivity : Activity() {
      * to their own home screen; for those there is [offerOpenAtBoot].
      */
     private fun offerAsHome() {
-        val settings = Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(settings)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, getString(R.string.make_home_hint), Toast.LENGTH_LONG).show()
-            return
+        showGuide(R.string.guide_title, listOf(R.string.guide_1, R.string.guide_2, R.string.guide_3), R.string.guide_limit) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, getString(R.string.make_home_hint), Toast.LENGTH_LONG).show()
+                false
+            }
         }
-        showGuide(R.string.guide_title, listOf(R.string.guide_1, R.string.guide_2, R.string.guide_3), R.string.guide_limit)
     }
 
     /**
@@ -1063,58 +1057,65 @@ class HomeActivity : Activity() {
      */
     private fun offerOpenAtBoot() {
         if (android.os.Build.VERSION.SDK_INT < 23) return
-        val uri = Uri.parse("package:$packageName")
-        val screens = listOf(
-            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, uri),
-            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
-            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri),
-        )
-        val opened = screens.any { screen ->
-            try {
-                startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                true
-            } catch (_: ActivityNotFoundException) {
-                false
+        showGuide(R.string.boot_title, listOf(R.string.boot_1, R.string.boot_2, R.string.boot_3), R.string.boot_limit) {
+            val uri = Uri.parse("package:$packageName")
+            val screens = listOf(
+                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, uri),
+                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri),
+            )
+            val opened = screens.any { screen ->
+                try {
+                    startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                }
             }
+            if (!opened) Toast.makeText(this, getString(R.string.boot_hint), Toast.LENGTH_LONG).show()
+            opened
         }
-        if (!opened) {
-            Toast.makeText(this, getString(R.string.boot_hint), Toast.LENGTH_LONG).show()
-            return
-        }
-        showGuide(R.string.boot_title, listOf(R.string.boot_1, R.string.boot_2, R.string.boot_3), R.string.boot_limit)
     }
 
     /**
-     * System screens are in English and see-through on some boxes, so ours goes dark behind them and says
-     * in Arabic what to press. System lists stand on the left, so the steps stand on the right, above the
-     * long line the system writes across the middle, and the last note below it.
+     * System screens are in English, so the steps are read here first, in Arabic, on a screen of our own.
+     * Only then does the system screen open, over a plain dark cover: on the owner's box the system screen is
+     * see-through, and the steps written behind it ran into its own text (2026-12-31).
      */
-    private fun showGuide(title: Int, lines: List<Int>, limit: Int) {
-        homeGuide?.let { root.removeView(it) }
-        val guide = FrameLayout(this).apply {
-            setBackgroundColor(Look.NIGHT)
-            isClickable = true
+    private fun showGuide(title: Int, lines: List<Int>, limit: Int, open: () -> Boolean) {
+        val panel = column().apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = look.sheet()
+            setPadding(dp(30), dp(24), dp(30), dp(24))
         }
-        val steps = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        steps.addView(heading(getString(title), 22f))
-        steps.addView(gap(14))
+        panel.addView(heading(getString(title), 22f))
+        panel.addView(gap(14))
         lines.forEach {
-            steps.addView(label(getString(it), 18f, Look.IVORY, false).apply { maxLines = 2 })
-            steps.addView(gap(10))
+            panel.addView(label(getString(it), 18f, Look.IVORY, false).apply { maxLines = 2 })
+            panel.addView(gap(10))
         }
-        steps.addView(gap(8))
-        steps.addView(label(getString(R.string.guide_note), 14f, Look.GOLD, false).apply { maxLines = 2 })
-        guide.addView(steps, FrameLayout.LayoutParams(dp(480), WRAP, Gravity.RIGHT or Gravity.TOP).apply {
-            rightMargin = dp(48)
-            topMargin = dp(56)
-        })
-        val note = label(getString(limit), 13f, Look.MUTED, false).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        guide.addView(note, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.RIGHT or Gravity.BOTTOM).apply {
-            rightMargin = dp(48)
-            bottomMargin = dp(60)
-        })
-        homeGuide = guide
-        root.addView(guide, match())
+        panel.addView(label(getString(R.string.guide_note), 14f, Look.GOLD, false).apply { maxLines = 2 })
+        panel.addView(gap(6))
+        panel.addView(label(getString(limit), 13f, Look.MUTED, false).apply { maxLines = 2 })
+        panel.addView(gap(16))
+        val go = listRow(getString(R.string.guide_go)) {
+            backHome()
+            val cover = View(this).apply {
+                setBackgroundColor(Look.NIGHT)
+                isClickable = true
+            }
+            homeGuide = cover
+            root.addView(cover, match())
+            if (!open()) {
+                root.removeView(cover)
+                homeGuide = null
+            }
+        }
+        panel.addView(go)
+        val frame = FrameLayout(this).apply { setBackgroundColor(0xE6000000.toInt()) }
+        frame.addView(panel, FrameLayout.LayoutParams(dp(560), WRAP, Gravity.CENTER))
+        setOverlay(frame, ::backHome)
+        go.requestFocus()
     }
 
     private fun collectTagged(view: View, tag: String, into: MutableList<View>) {
