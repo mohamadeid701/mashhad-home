@@ -23,6 +23,11 @@
         <package android:name="com.mashhadmax.tv" />
         <package android:name="com.mashhadmax.tv.play" />
         <package android:name="com.mashhadmax.tv.lab" />
+        <!-- The box's own home screens. Without this Android 11+ hides them, and HomeKeyService cannot tell one is in front. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

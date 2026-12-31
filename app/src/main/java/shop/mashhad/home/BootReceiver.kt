@@ -22,7 +22,10 @@ class BootReceiver : BroadcastReceiver() {
         // After the launcher has updated itself Android closes it, so it comes back the same way.
         if (action != Intent.ACTION_BOOT_COMPLETED && action != QUICKBOOT && action != HTC_QUICKBOOT && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val app = context.applicationContext
+        // The Home-button service opens the launcher at the start by itself. Two openers would fight.
+        if (HomeKeyService.enabled(app) && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         HomeActivity.userActed = false
+        HomeActivity.handedOver = false
         // Held open until the last look: once released, Android may freeze the app while it is covered.
         val store = HomeStore(app)
         val boot = action != Intent.ACTION_MY_PACKAGE_REPLACED
@@ -31,10 +34,10 @@ class BootReceiver : BroadcastReceiver() {
         val handler = Handler(Looper.getMainLooper())
         LOOKS.forEachIndexed { index, at ->
             handler.postDelayed({
-                if (!HomeActivity.userActed && !HomeActivity.inFront) open(app)
+                if (!HomeActivity.userActed && !HomeActivity.inFront && !HomeActivity.handedOver) open(app)
                 if (index == LOOKS.lastIndex) {
                     // Read back in settings: whether the box let us through.
-                    if (boot && !HomeActivity.userActed) store.saveBootResult(if (HomeActivity.inFront) HomeStore.BOOT_OPENED else HomeStore.BOOT_BLOCKED)
+                    if (boot && !HomeActivity.userActed) store.saveBootResult(if (HomeActivity.shown) HomeStore.BOOT_OPENED else HomeStore.BOOT_BLOCKED)
                     pending.finish()
                 }
             }, at)

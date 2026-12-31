@@ -60,6 +60,7 @@ class HomeActivity : Activity() {
     private var overlay: View? = null
     private var homeGuide: View? = null
     private var afterHomeChoice = false
+    private var accessibilityAskedAt = 0L
     private var rowOrder: List<String> = emptyList()
     /** The app being carried along the row with the arrows, after «انقل» in its menu. */
     private var movingApp: String? = null
@@ -165,6 +166,7 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         inFront = true
+        shown = true
         val changes = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -181,6 +183,7 @@ class HomeActivity : Activity() {
             if (!bootAllowed() && overlay == null) offerOpenAtBoot()
         }
         askOpenAtBoot()
+        afterAccessibilityPage()
         if (store.load().autoUpdate) Updater.check(this)
         startClock()
         moveLanterns()
@@ -206,11 +209,12 @@ class HomeActivity : Activity() {
      * From then on, Home brings this screen.
      */
     private fun openStartApp() {
-        val boot = bootId()
+        val boot = bootId(this)
         if (boot == store.lastBoot()) return
         store.saveBoot(boot)
         val wanted = store.load().startPackage
         if (wanted.isEmpty() || android.os.SystemClock.elapsedRealtime() > START_WINDOW) return
+        handedOver = true
         openChosen(wanted)
     }
 
@@ -272,15 +276,6 @@ class HomeActivity : Activity() {
         packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
     } catch (_: RuntimeException) {
         false
-    }
-
-    /** A number that changes each time the box starts. Before Android 7 it is the start time, to the minute. */
-    private fun bootId(): Long {
-        if (android.os.Build.VERSION.SDK_INT >= 24) {
-            val count = android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
-            if (count >= 0) return count.toLong()
-        }
-        return (System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()) / 120_000L
     }
 
     private fun moveLanterns() {
@@ -1339,8 +1334,26 @@ class HomeActivity : Activity() {
                     false
                 }
             }
-            if (!opened) Toast.makeText(this, getString(R.string.home_key_hint), Toast.LENGTH_LONG).show()
+            if (opened) accessibilityAskedAt = android.os.SystemClock.elapsedRealtime()
+            else Toast.makeText(this, getString(R.string.home_key_hint), Toast.LENGTH_LONG).show()
             opened
+        }
+    }
+
+    /**
+     * On the owner's box the accessibility page takes the request and closes at once, which looks like nothing
+     * happened (2026-12-31). Back here that quickly, the box's settings open instead: from there he found it.
+     */
+    private fun afterAccessibilityPage() {
+        val asked = accessibilityAskedAt
+        accessibilityAskedAt = 0L
+        if (asked == 0L || HomeKeyService.enabled(this)) return
+        if (android.os.SystemClock.elapsedRealtime() - asked > BOUNCED) return
+        Toast.makeText(this, getString(R.string.home_key_hint), Toast.LENGTH_LONG).show()
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: RuntimeException) {
+            openFailed()
         }
     }
 
@@ -1498,6 +1511,8 @@ class HomeActivity : Activity() {
             HomeStore.BOOT_OPENED -> R.string.report_opened
             HomeStore.BOOT_BLOCKED -> R.string.report_blocked
             HomeStore.BOOT_SEEN -> R.string.report_seen
+            HomeStore.BOOT_BY_SERVICE -> R.string.report_by_service
+            HomeStore.BOOT_SERVICE_BLOCKED -> R.string.report_service_blocked
             else -> R.string.report_none
         })
         return "$android · $signal"
@@ -1755,8 +1770,25 @@ class HomeActivity : Activity() {
         /** True while this screen is the one the user sees. The boot receiver reads it. */
         @Volatile var inFront = false
 
+        /** Whether this screen has been in front at all since the app's process started. */
+        @Volatile var shown = false
+
+        /** Whether the app chosen in «ابدأ على» has just been opened: the start of the box ends there, not here. */
+        @Volatile var handedOver = false
+
+        /** A number that changes each time the box starts. Before Android 7 it is the start time, to the minute. */
+        fun bootId(context: android.content.Context): Long {
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                val count = android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+                if (count >= 0) return count.toLong()
+            }
+            return (System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()) / 120_000L
+        }
+
         /** True once any button was pressed since the box started. From then on nothing reopens by itself. */
         @Volatile var userActed = false
+        /** Back from a page sooner than this, nobody read it: it closed by itself. */
+        const val BOUNCED = 2_500L
         const val TAG_CARD_BUTTON = "card-button"
         const val TAG_APP = "app-tile"
         const val TAG_SETTINGS = "settings"

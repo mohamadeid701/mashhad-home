@@ -53,6 +53,8 @@ class HomeStore(context: Context) {
         const val BOOT_SEEN = 1
         const val BOOT_OPENED = 2
         const val BOOT_BLOCKED = 3
+        const val BOOT_BY_SERVICE = 4
+        const val BOOT_SERVICE_BLOCKED = 5
         private const val BOOT_RESULT = "boot-result"
         private const val ORDER = "app-order"
         private const val KEY = "state"

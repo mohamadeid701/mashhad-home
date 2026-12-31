@@ -139,6 +139,8 @@
     <string name="home_key_note">سيعرض البوكس تحذيراً عاماً يظهر مع أي خدمة من هذا النوع.</string>
     <string name="home_key_limit">مشهد هوم يرى زر Home واسم التطبيق الظاهر فقط. لا يقرأ ما على الشاشة، ولا يحفظ شيئاً ولا يرسله. وإن كان الخيار رمادياً: معلومات التطبيق ← النقاط الثلاث ← السماح بالإعدادات المحظورة.</string>
     <string name="home_key_hint">من إعدادات البوكس: إمكانية الوصول ← مشهد هوم: زر Home</string>
+    <string name="report_by_service">آخر تشغيل: فتح مشهد هوم (خدمة زر Home)</string>
+    <string name="report_service_blocked">آخر تشغيل: اشتغلت الخدمة ولم يفتح مشهد هوم</string>
     <string name="box_settings">إعدادات البوكس</string>
     <string name="hours_minutes">%1$d س %2$02d د</string>
 </resources>

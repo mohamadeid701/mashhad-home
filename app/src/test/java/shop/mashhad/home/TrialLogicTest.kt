@@ -332,4 +332,15 @@ class TrialLogicTest {
         val homes = listOf("shop.mashhad.home.test", "com.google.android.tvlauncher", "com.android.tv.settings", "com.google.android.setupwraith", "com.vendor.launcher")
         assertEquals(setOf("com.google.android.tvlauncher", "com.vendor.launcher"), HomeKeyService.boxHomes(homes, "shop.mashhad.home.test"))
     }
+
+    @Test
+    fun atTheStartOnlyTheBoxesOwnScreenIsCoveredNeverAnAppTheUserOpened() {
+        val homes = setOf("com.google.android.tvlauncher")
+        assertTrue(HomeKeyService.uncovered(null, homes, shown = false))
+        assertTrue(!HomeKeyService.uncovered(null, homes, shown = true))
+        assertTrue(HomeKeyService.uncovered("com.google.android.tvlauncher", homes, shown = false))
+        assertTrue(HomeKeyService.uncovered("com.google.android.tvlauncher", homes, shown = true))
+        assertTrue(!HomeKeyService.uncovered("com.netflix.ninja", homes, shown = false))
+        assertTrue(!HomeKeyService.uncovered("com.mashhadmax.tv", homes, shown = true))
+    }
 }

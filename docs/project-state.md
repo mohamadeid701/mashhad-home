@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.7.7 on branch `trial/0.7.7` (0.7.6 stays on `trial/0.7.6`)
+**Version**: 0.7.8 on branch `trial/0.7.8` (0.7.7 stays on `trial/0.7.7`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -108,6 +108,9 @@
 ## 0.7.6 (2026-12-31, branch `trial/0.7.6`)
 - Owner's decision: build the accessibility service for the Home button, for the trial. Built as `HomeKeyService`, off by default, with an Arabic explanation before the system screen and a row into the box's settings.
 - Never run on a device yet.
+
+## 0.7.8 (2026-12-31, branch `trial/0.7.8`)
+- Confirmed on the owner's box with 0.7.7: the service answers the Home button and survives a restart. It did not open the launcher at the start: two mistakes of ours, fixed here.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

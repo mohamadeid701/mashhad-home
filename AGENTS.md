@@ -26,8 +26,9 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.7.7` (version 0.7.7), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.7.md first.
-`trial/0.7.6` remains the previous trial.
+Phase 1 trial is on branch `trial/0.7.8` (version 0.7.8), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.8.md first.
+`trial/0.7.7` remains the previous trial.
+- `HomeKeyService` works on the owner's box (Home button confirmed 2026-12-31). It needs `CATEGORY_HOME` in `<queries>`: without it Android 11+ hides the box's home screen from us. Never remove that line.
 - On the owner's box the Home button goes to Google's screen whatever is chosen. He approved an accessibility service for the trial on 2026-12-31: `HomeKeyService`, off until the user turns it on. It sees the Home button and the front app's package name, nothing else. Keep it out of any Google Play edition until Google approves it, and never widen what it reads.
 - A sixth look, «المسجد» (`Palette.MOSQUE`), has its own layout in `showMosqueHome`: clock in the middle, prayer card with `MosqueArt`, apps in a glass bar. It came from a picture the owner sent as a layout reference.
 - The owner's real box (Android TV) accepts the home choice and forgets it after a restart. «الفتح مع تشغيل البوكس» is the main path; the home-choice row is last. Settings end with a report of the last start.
