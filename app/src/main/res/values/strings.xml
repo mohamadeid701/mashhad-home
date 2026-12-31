@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">مشهد هوم</string>
     <string name="version_label">نسخة %1$s</string>
-    <string name="apps">التطبيقات</string>
     <string name="settings">الإعدادات</string>
     <string name="adhkar">الأذكار</string>
     <string name="ayah_today">آية اليوم</string>
@@ -18,7 +17,9 @@
     <string name="settings_hint">موافق يغيّر الاختيار · رجوع يحفظ ويخرج</string>
     <string name="set_look">المظهر</string>
     <string name="look_mashhad">مشهد</string>
-    <string name="look_ramadan">رمضان · %1$s</string>
+    <string name="look_ramadan">رمضان</string>
+    <string name="ramadan_colour">لون رمضان</string>
+    <string name="dhikr">ذكر</string>
     <string name="set_edition">نسخة مشهد</string>
     <string name="set_clock">الساعة</string>
     <string name="clock_24">24 ساعة</string>
@@ -62,9 +63,6 @@
     <string name="method_auto">تلقائي حسب الدولة</string>
     <string name="asr_standard">الشافعي والمالكي والحنبلي</string>
     <string name="asr_hanafi">الحنفي</string>
-    <string name="now">الآن</string>
-    <string name="time_of">وقت %1$s</string>
-    <string name="after_sunrise">بعد الشروق</string>
     <string name="left_for">باقي لصلاة %1$s</string>
     <string name="minutes">%1$d دقيقة</string>
     <string name="choose_in_settings">اختر المكان من الإعدادات</string>

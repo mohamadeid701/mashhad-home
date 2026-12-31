@@ -18,23 +18,11 @@ class Look(context: Context) {
 
     fun dp(value: Int) = (value * density).toInt()
 
-    /** A card or the settings panel. */
-    fun panel(radius: Int = 18) = shape(radius, GLASS, 1, HAIRLINE)
-
     /** A list that opens over the home screen. Nearly solid, so the screen behind does not show through the rows. */
     fun sheet() = shape(22, SHEET, 1, HAIRLINE)
 
-    /** A button: quiet glass until the remote is on it, then solid gold. */
-    fun button(focused: Boolean) = if (focused) shape(999, GOLD, 0, 0) else shape(999, BUTTON, 1, HAIRLINE)
-
     /** A row inside a list. */
     fun row(focused: Boolean) = if (focused) shape(12, GOLD, 0, 0) else shape(12, BUTTON, 1, HAIRLINE)
-
-    /** A card the remote can stand on: glass, then a gold frame. */
-    fun card(focused: Boolean) = if (focused) shape(18, TILE_FOCUSED, 2, GOLD) else shape(18, GLASS, 1, HAIRLINE)
-
-    /** The Mashhad tile wears a thin gold line even at rest, so it reads as ours among the apps. */
-    fun ours(focused: Boolean) = if (focused) shape(14, TILE_FOCUSED, 2, GOLD) else shape(14, GLASS, 1, alpha(GOLD, 0x99))
 
     /** The small value shown beside a setting. */
     fun pill(focused: Boolean) = if (focused) shape(999, alpha(NIGHT, 0x33), 0, 0) else shape(999, alpha(GOLD, 0x22), 1, alpha(GOLD, 0x66))
@@ -44,9 +32,6 @@ class Look(context: Context) {
 
     /** An app tile keeps its picture visible, so focus is a gold frame instead of a gold fill. */
     fun tile(focused: Boolean) = if (focused) shape(14, TILE_FOCUSED, 2, GOLD) else shape(14, GLASS, 1, HAIRLINE)
-
-    /** The prayer time we are in now: solid gold, so it is read from across the room. */
-    fun nowPrayer() = shape(10, GOLD, 0, 0)
 
     fun bar() = shape(2, GOLD, 0, 0)
 
@@ -63,14 +48,6 @@ class Look(context: Context) {
         if (strokeDp > 0) setStroke(dp(strokeDp), stroke)
     }
 
-    /** The colour of a palette as a small round sample, for the list the user picks from. */
-    fun sample(palette: Palette) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(palette.dome.toInt())
-        setStroke(dp(2), palette.gold.toInt())
-        setSize(dp(22), dp(22))
-    }
-
     companion object {
         /** The colours in use. The screen sets this before it draws, and draws itself again when it changes. */
         var palette = Palette.DEFAULT
@@ -84,6 +61,9 @@ class Look(context: Context) {
         val BUTTON get() = palette.between(0.45f, 0xCC)
         val TILE_FOCUSED get() = palette.between(0.80f, 0xF0)
         const val HAIRLINE = 0x30FFFFFF
+        /** The ground of our own menu sign, in the colours of the look. */
+        val SIGN_TOP get() = palette.between(1f, 0xFF)
+        val SIGN_LOW get() = palette.between(0.25f, 0xFF)
         val SCRIM get() = palette.between(0f, 0xD9)
 
         /**

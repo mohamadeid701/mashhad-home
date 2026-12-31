@@ -4,288 +4,297 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
-import java.util.Random
 
 /**
- * The still part of the background: night sky, stars, and domes. It is painted once into a picture,
- * so a weak box draws one bitmap and nothing else. Sizes are in dp on the 960 x 540 TV canvas.
- * The picture is soft shapes only, so it is kept at half the screen size and stretched: a quarter of the memory.
+ * The «رمضان» look: a street hung for Ramadan. Six lanterns hang from a string of lights, one for each prayer,
+ * and the lantern of the prayer we are in is lit and lights the scene around it. When the next prayer comes in,
+ * its lantern lights up and the last one goes out. In four colours, chosen in settings.
  */
 @SuppressLint("ViewConstructor")
-class NightSky(context: Context, private val palette: Palette) : View(context) {
-    private var picture: Bitmap? = null
+class LanternScene(context: Context, palette: Palette, look: Look) : Scene(context, palette, look) {
+    override val places = Places(head = 252, band = 314, bandHeight = 86)
+    private val lanterns = List(6) { Lantern(context, palette, GLASS[it], 4_200L + it * 370L) }
+    private val town = Path()
+    private var swinging = true
 
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-        if (w <= 0 || h <= 0) return
-        val pw = (w / 2).coerceIn(1, 960)
-        val ph = (h / 2).coerceIn(1, 540)
-        picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).also { paint(Canvas(it), pw, ph) }
-    }
-
-    private val stretch = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val whole = android.graphics.Rect()
-
-    override fun onDraw(canvas: Canvas) {
-        whole.set(0, 0, width, height)
-        picture?.let { canvas.drawBitmap(it, null, whole, stretch) }
-    }
-
-    private fun paint(canvas: Canvas, w: Int, h: Int) {
-        val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        brush.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), palette.night.toInt(), palette.dusk.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), brush)
-        canvas.scale(w / 960f, h / 540f)
-
-        brush.shader = null
-        brush.color = palette.ivory.toInt()
-        val random = Random(33)
-        repeat(60) {
-            brush.alpha = 60 + random.nextInt(140)
-            canvas.drawCircle(random.nextFloat() * 960f, random.nextFloat() * 320f, 0.7f + random.nextFloat() * 1.1f, brush)
+    init {
+        lanterns.forEachIndexed { i, lantern ->
+            val top = rope(XS[i]) - 2f
+            addView(lantern, LayoutParams(look.dp((Lantern.WIDE * SIZE).toInt()), look.dp((CORDS[i] + Lantern.HIGH * SIZE).toInt())).apply {
+                gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+                leftMargin = look.dp((XS[i] - Lantern.WIDE * SIZE / 2).toInt())
+                topMargin = look.dp(top.toInt())
+            })
+            lantern.cord = CORDS[i] / SIZE
         }
+        build()
+    }
 
+    override fun swing(on: Boolean) {
+        swinging = on && !calm
+        lanterns.forEach { it.swing(swinging) }
+    }
+
+    override fun changed(before: Moment?, now: Moment) {
+        lanterns.forEachIndexed { i, lantern -> lantern.lit = now.named && i == now.current }
+        entered()
+    }
+
+    override fun entered() {
+        // A wick catches with a flicker before it burns steady.
+        val steady = enter
+        val flicker = if (steady < 0.75f) 0.18f * kotlin.math.sin(steady * 46f) else 0f
+        lanterns.forEach { it.light = (steady + flicker).coerceIn(0f, 1f) }
+    }
+
+    override fun paint(canvas: Canvas, now: Moment?, minute: Float, bottom: Float) {
+        val night = palette.night.toInt()
+        val dusk = palette.dusk.toInt()
+        gradient(canvas, 0f, 0f, 960f, bottom, intArrayOf(night, mix(night, dusk, 0.62f), dusk, mix(night, dusk, 0.35f)), floatArrayOf(0f, 0.30f, 0.62f, 1f))
+        stars(canvas, 90, 330f, 0.9f)
+        // The lit lantern throws its light on everything near it.
+        if (now != null && now.named) {
+            val i = now.current
+            glow(canvas, XS[i], rope(XS[i]) + CORDS[i] + 82f * SIZE, 340f, 0xFFC065, (0x8C * enter).toInt())
+        }
         brush.color = palette.dome.toInt()
-        canvas.drawOval(360f, 398f, 600f, 558f, brush)
-        canvas.drawOval(170f, 430f, 330f, 534f, brush)
-        canvas.drawOval(630f, 430f, 790f, 534f, brush)
-        canvas.drawRect(0f, 476f, 960f, 540f, brush)
+        brush.alpha = 150
+        canvas.drawPath(town, brush)
+        brush.alpha = 255
+        gradient(canvas, 0f, 470f, 960f, bottom, intArrayOf(shade(palette.night, 0), shade(palette.night, 0xB0)))
+        string(canvas)
+        if (now == null) return
+        if (now.named) now.names.indices.forEach { prayer(canvas, now, it, XS[it], 206f) }
+        count(canvas, now, 480f, 268f, large = 34f)
+    }
 
-        brush.shader = RadialGradient(704f, 250f, 200f, 0x40FFD98A, 0x00FFD98A, Shader.TileMode.CLAMP)
-        canvas.drawCircle(704f, 250f, 200f, brush)
+    /** The string of small lights the lanterns hang from. */
+    private fun string(canvas: Canvas) {
+        trace.reset()
+        trace.moveTo(-10f, rope(-10f))
+        var x = -10f
+        while (x < 970f) { x += 20f; trace.lineTo(x, rope(x)) }
+        brush.style = Paint.Style.STROKE
+        brush.strokeWidth = 1.6f
+        brush.color = mix(palette.gold.toInt(), palette.night.toInt(), 0.45f)
+        canvas.drawPath(trace, brush)
+        brush.style = Paint.Style.FILL
+        for (i in 0 until 33) {
+            val bx = 8f + i * 29.5f
+            if (XS.any { kotlin.math.abs(it - bx) < 13f }) continue
+            val by = rope(bx) + 5.5f
+            val tone = BULBS[i % BULBS.size]
+            glow(canvas, bx, by, 13f, tone, 0x9A)
+            brush.color = mix(tone, 0xFFFFFF, 0.45f)
+            canvas.drawCircle(bx, by, 2.4f, brush)
+        }
+    }
+
+    private fun rope(x: Float): Float { val t = (x - 480f) / 490f; return 8f + 26f * (1f - t * t) }
+
+    /** Domes and minarets far behind the apps, quiet enough to stand icons on. */
+    private fun build() {
+        fun dome(x: Float, half: Float, top: Float) {
+            town.moveTo(x - half, 540f)
+            town.lineTo(x - half, top + half * 0.95f)
+            town.cubicTo(x - half * 1.12f, top + half * 0.35f, x - half * 0.25f, top + half * 0.25f, x, top - half * 0.22f)
+            town.cubicTo(x + half * 0.25f, top + half * 0.25f, x + half * 1.12f, top + half * 0.35f, x + half, top + half * 0.95f)
+            town.lineTo(x + half, 540f)
+            town.close()
+        }
+        fun tower(x: Float, top: Float) {
+            town.addRect(x - 7f, top, x + 7f, 700f, Path.Direction.CW)
+            town.addRect(x - 11f, top + 22f, x + 11f, top + 27f, Path.Direction.CW)
+            town.moveTo(x - 8f, top); town.lineTo(x, top - 24f); town.lineTo(x + 8f, top); town.close()
+        }
+        dome(480f, 92f, 398f); dome(330f, 56f, 432f); dome(630f, 56f, 432f)
+        dome(140f, 66f, 440f); dome(838f, 66f, 440f)
+        listOf(248f, 712f).forEach { tower(it, 392f) }
+        listOf(46f, 924f).forEach { tower(it, 418f) }
+        town.addRect(-5f, 508f, 965f, 700f, Path.Direction.CW)
+    }
+
+    private companion object {
+        val XS = floatArrayOf(850f, 702f, 554f, 406f, 258f, 110f)
+        val CORDS = intArrayOf(8, 24, 6, 20, 10, 24)
+        const val SIZE = 1.17f
+        /** Panes of coloured glass: middle and sides. */
+        val GLASS = listOf(
+            intArrayOf(0x2FA7A0, 0xE0A63C), intArrayOf(0xE2872F, 0xB3364B), intArrayOf(0xE6B23F, 0x2C86B8),
+            intArrayOf(0xC94A3B, 0x2F9C76), intArrayOf(0x8E4FB0, 0xE0903A), intArrayOf(0x2E6FC0, 0xC43D5E),
+        )
+        val BULBS = intArrayOf(0xFFC45E, 0xFF7B6B, 0x6FD6C4, 0xFFE08A, 0x8FB8FF)
     }
 }
 
-/** A lantern hanging from the top edge. Only its rotation changes, which the box's graphics chip does alone. */
+/**
+ * One brass lantern with panes of coloured glass, hanging by its own cord from the top of the view. Only its turn
+ * around that point changes while it swings, which the box's graphics chip does alone.
+ */
 @SuppressLint("ViewConstructor")
-class Lantern(context: Context, private val palette: Palette, period: Long) : View(context) {
-    private val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.gold.toInt() }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.gold.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 1.8f
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val thin = Paint(line).apply { strokeWidth = 1f }
-    private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x7335B8B0 }
-    private val flame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE7B0.toInt() }
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(0f, 44f, 62f, 0x6BFFD98A, 0x00FFD98A, Shader.TileMode.CLAMP)
-    }
-    private val cap = Path().apply { moveTo(-10f, 13f); quadTo(0f, -1f, 10f, 13f); close() }
-    private val body = Path().apply {
-        moveTo(-13f, 17f); lineTo(13f, 17f); lineTo(17f, 45f); lineTo(10f, 67f); lineTo(-10f, 67f); lineTo(-17f, 45f); close()
-    }
-    private val bars = Path().apply {
-        moveTo(-4f, 17f); lineTo(-6f, 45f); lineTo(-4f, 67f)
-        moveTo(4f, 17f); lineTo(6f, 45f); lineTo(4f, 67f)
-        moveTo(-17f, 45f); lineTo(17f, 45f)
-    }
-    private val tip = Path().apply { moveTo(-5f, 71f); lineTo(5f, 71f); lineTo(0f, 82f); close() }
+class Lantern(context: Context, private val palette: Palette, private val glass: IntArray, private val period: Long) : View(context) {
+    var cord = 20f
+    var lit = false
+        set(value) { if (field != value) { field = value; invalidate() } }
 
-    private val swing = ObjectAnimator.ofFloat(this, ROTATION, -8f, 8f).apply {
-        duration = period
-        repeatCount = ValueAnimator.INFINITE
-        repeatMode = ValueAnimator.REVERSE
-        interpolator = AccelerateDecelerateInterpolator()
-    }
+    /** How bright the lit one burns, from 0 to 1. */
+    var light = 1f
+        set(value) { if (field != value) { field = value; if (lit) invalidate() } }
 
-    init {
-        setLayerType(LAYER_TYPE_HARDWARE, null)
-    }
+    private val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val shape = Path()
+    private val box = RectF()
+    private var swing: ObjectAnimator? = null
+    private var wanted = false
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
         pivotX = w / 2f
         pivotY = 0f
     }
 
-    fun start() {
-        if (swing.isStarted) swing.resume() else swing.start()
+    fun swing(on: Boolean) {
+        wanted = on
+        run()
     }
 
-    fun stop() = swing.pause()
-
-    /** Hangs straight and costs the box nothing. */
-    fun still() {
-        swing.cancel()
-        rotation = 0f
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val unit = width / WIDTH
-        canvas.translate(width / 2f, 0f)
-        canvas.scale(unit, unit)
-        canvas.drawCircle(0f, 44f, 62f, glow)
-        canvas.drawLine(0f, 0f, 0f, 8f, line)
-        canvas.drawPath(cap, gold)
-        canvas.drawRect(-13f, 13f, 13f, 17f, gold)
-        canvas.drawPath(body, glass)
-        canvas.drawPath(body, line)
-        canvas.drawPath(bars, thin)
-        canvas.drawOval(-4f, 37f, 4f, 55f, flame)
-        canvas.drawRect(-10f, 67f, 10f, 71f, gold)
-        canvas.drawPath(tip, gold)
-    }
-
-    companion object {
-        const val WIDTH = 128f
-        const val HEIGHT = 108f
-    }
-}
-
-/**
- * A golden arch with one short dhikr inside, changing slowly. Nothing ever covers the words.
- * They are few, well known, and written without vowel marks, so there is nothing to misspell.
- */
-@SuppressLint("ViewConstructor")
-class DhikrArch(context: Context, private val palette: Palette, look: Look) : View(context) {
-    private val outer = Path()
-    private val inner = Path()
-    private val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.night.toInt(); alpha = 128 }
-    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.gold.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = look.dp(1) * 2f
-    }
-    private val hairline = Paint(border).apply { strokeWidth = look.dp(1).toFloat(); alpha = 115 }
-    private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.gold.toInt()
-        textAlign = Paint.Align.CENTER
-        typeface = Look.font(context, R.font.amiri_bold, "amiri_bold")
-    }
-    private val inset = look.dp(2).toFloat()
-    private val gap = look.dp(10).toFloat()
-    private var index = 0
-    private var turned = false
-    private var fade: ValueAnimator? = null
-
-    init {
-        isFocusable = false
-        contentDescription = DHIKR[index]
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-        arch(outer, inset, inset, w - inset, h - inset)
-        arch(inner, inset + gap, inset + gap, w - inset - gap, h - inset - gap)
-        // The longest dhikr fits between the inner lines, and every one is drawn at that size.
-        words.textSize = h * 0.36f
-        val widest = DHIKR.maxOf { words.measureText(it) }
-        val room = w - 2 * (inset + gap) - 3 * gap
-        if (widest > room) words.textSize *= room / widest
-    }
-
-    private fun arch(path: Path, left: Float, top: Float, right: Float, bottom: Float) {
-        val middle = (left + right) / 2
-        val shoulder = top + (bottom - top) * 0.46f
-        path.reset()
-        path.moveTo(left, bottom)
-        path.lineTo(left, shoulder)
-        path.quadTo(left, top + (bottom - top) * 0.10f, middle, top)
-        path.quadTo(right, top + (bottom - top) * 0.10f, right, shoulder)
-        path.lineTo(right, bottom)
-        path.close()
-    }
-
-    /** Fades to the next dhikr. Called by the screen's own timer, so it stops when the screen is hidden. */
-    fun next() {
-        fade?.cancel()
-        turned = false
-        fade = ValueAnimator.ofFloat(1f, -1f).apply {
-            duration = 1_200L
-            addUpdateListener {
-                val value = it.animatedValue as Float
-                if (value <= 0f && !turned) turn()
-                words.alpha = (Math.abs(value) * 255).toInt()
-                invalidate()
-            }
+    private fun run() {
+        val seen = wanted && isAttachedToWindow && windowVisibility == VISIBLE
+        if (!seen) {
+            swing?.cancel()
+            swing = null
+            if (!wanted) rotation = 0f
+            return
+        }
+        if (swing != null) return
+        swing = ObjectAnimator.ofFloat(this, ROTATION, -2.6f, 2.6f).apply {
+            duration = period
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+            // Each starts at its own place in the swing, so they never move as one.
+            currentPlayTime = period * 37 % (period * 2)
             start()
         }
     }
 
-    private fun turn() {
-        turned = true
-        index = (index + 1) % DHIKR.size
-        contentDescription = DHIKR[index]
-    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); run() }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); run() }
+    override fun onDetachedFromWindow() { swing?.cancel(); swing = null; super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawPath(outer, ground)
-        canvas.drawPath(outer, border)
-        canvas.drawPath(inner, hairline)
-        canvas.drawText(DHIKR[index], width / 2f, height * 0.68f, words)
+        val s = width / WIDE.toFloat()
+        canvas.scale(s, s)
+        val burn = if (lit) light else 0f
+        // The metal catches the light of its own flame, and falls back into the evening without it.
+        val dim = 0.46f - 0.46f * burn
+        fun metal(c: Int) = mix(c, palette.night.toInt(), dim)
+        val middle = WIDE / 2f
+        brush.color = metal(0xA98340)
+        brush.strokeWidth = 1.6f
+        canvas.drawLine(middle, 0f, middle, cord + 4f, brush)
+
+        canvas.translate(middle, cord)
+        val size = if (lit) 1f else 0.84f
+        canvas.scale(size, size)
+        val brass = LinearGradient(-34f, 0f, 34f, 0f, intArrayOf(metal(0x7A5221), metal(0xF9DC95), metal(0xC4913D), metal(0x6A4519)), floatArrayOf(0f, 0.36f, 0.68f, 1f), Shader.TileMode.CLAMP)
+
+        // The ring, the finial and the ribbed dome.
+        brush.shader = brass
+        brush.style = Paint.Style.STROKE
+        brush.strokeWidth = 2.2f
+        canvas.drawCircle(0f, 7f, 5f, brush)
+        brush.style = Paint.Style.FILL
+        canvas.drawCircle(0f, 15.5f, 3.2f, brush)
+        shape.reset()
+        shape.moveTo(-17f, 41f)
+        shape.cubicTo(-21f, 28f, -5f, 29f, 0f, 17f)
+        shape.cubicTo(5f, 29f, 21f, 28f, 17f, 41f)
+        shape.close()
+        canvas.drawPath(shape, brush)
+        bar(canvas, 20f, 40f, 4f)
+        slope(canvas, 18f, 44f, 29f, 53f)
+        bar(canvas, 31f, 52.5f, 4.5f)
+        // Under the glass: the foot.
+        bar(canvas, 25f, 100f, 4f)
+        slope(canvas, 20f, 104f, 28f, 113f)
+        bar(canvas, 30f, 112f, 4.5f)
+        canvas.drawCircle(0f, 120f, 2.6f, brush)
+        brush.shader = null
+        brush.strokeWidth = 0.9f
+        brush.color = metal(0x6A4519)
+        for (x in listOf(-8f, 0f, 8f)) canvas.drawLine(x, 40f, x * 0.35f, 24f, brush)
+
+        // The glass: three panes, wider in their middle. Coloured by day, full of light when the lantern burns.
+        shape.reset()
+        shape.moveTo(-28f, 57f); shape.lineTo(-33f, 77f); shape.lineTo(-23f, 100f)
+        shape.lineTo(23f, 100f); shape.lineTo(33f, 77f); shape.lineTo(28f, 57f); shape.close()
+        pane(canvas, glass[1], burn)
+        shape.reset()
+        shape.moveTo(-13f, 100f)
+        shape.lineTo(-14.5f, 74f)
+        shape.quadTo(-14.5f, 63f, 0f, 58f)
+        shape.quadTo(14.5f, 63f, 14.5f, 74f)
+        shape.lineTo(13f, 100f)
+        shape.close()
+        pane(canvas, glass[0], burn)
+        // The brass that holds the panes.
+        brush.shader = brass
+        brush.style = Paint.Style.STROKE
+        brush.strokeWidth = 1.7f
+        canvas.drawPath(shape, brush)
+        shape.reset()
+        shape.moveTo(-28f, 57f); shape.lineTo(-33f, 77f); shape.lineTo(-23f, 100f)
+        shape.moveTo(28f, 57f); shape.lineTo(33f, 77f); shape.lineTo(23f, 100f)
+        shape.moveTo(-33f, 77f); shape.lineTo(-14.5f, 77f)
+        shape.moveTo(33f, 77f); shape.lineTo(14.5f, 77f)
+        canvas.drawPath(shape, brush)
+        brush.style = Paint.Style.FILL
+        brush.shader = null
+
+        if (burn > 0f) {
+            // The flame, and the light that comes through the glass.
+            brush.shader = RadialGradient(0f, 82f, 40f, intArrayOf(((235 * burn).toInt() shl 24) or 0xFFF4CC, ((110 * burn).toInt() shl 24) or 0xFFC662, 0x00FFB84A), floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(0f, 82f, 40f, brush)
+            brush.shader = null
+        }
+    }
+
+    private fun pane(canvas: Canvas, colour: Int, burn: Float) {
+        val dark = mix(colour, palette.night.toInt(), 0.52f - 0.52f * burn)
+        val bright = mix(mix(colour, palette.night.toInt(), 0.30f - 0.30f * burn), 0xFFE6A8, 0.62f * burn)
+        brush.shader = RadialGradient(0f, 82f, 36f, bright, dark, Shader.TileMode.CLAMP)
+        canvas.drawPath(shape, brush)
+        brush.shader = null
+    }
+
+    private fun bar(canvas: Canvas, half: Float, top: Float, high: Float) {
+        box.set(-half, top, half, top + high)
+        canvas.drawRoundRect(box, 1.8f, 1.8f, brush)
+    }
+
+    private fun slope(canvas: Canvas, upper: Float, top: Float, lower: Float, bottom: Float) {
+        shape.reset()
+        shape.moveTo(-upper, top); shape.lineTo(upper, top); shape.lineTo(lower, bottom); shape.lineTo(-lower, bottom); shape.close()
+        canvas.drawPath(shape, brush)
+    }
+
+    private fun mix(a: Int, b: Int, share: Float): Int {
+        fun channel(shift: Int) = ((a shr shift and 0xFF) + ((b shr shift and 0xFF) - (a shr shift and 0xFF)) * share).toInt() shl shift
+        return (0xFF shl 24) or channel(16) or channel(8) or channel(0)
     }
 
     companion object {
-        val DHIKR = listOf("سبحان الله", "الحمد لله", "لا إله إلا الله", "الله أكبر", "أستغفر الله")
-    }
-}
-
-/**
- * The backdrop of the Mashhad look: its own navy, with the eight-pointed star lattice of Islamic geometry
- * in faint gold, stronger toward the top and gone behind the app row. Painted once into a bitmap.
- * The lattice is plain geometry (two squares on every crossing), not a drawing of anything.
- */
-@SuppressLint("ViewConstructor")
-class StarLattice(context: Context, private val palette: Palette) : View(context) {
-    private var picture: Bitmap? = null
-    private val stretch = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val whole = android.graphics.Rect()
-
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-        if (w <= 0 || h <= 0) return
-        // Thin lines need more than the half size the soft night sky gets, but never more than 1280 x 720.
-        val pw = w.coerceIn(1, 1280)
-        val ph = (pw * h.toLong() / w).toInt().coerceAtLeast(1)
-        picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.RGB_565).also { paint(Canvas(it), pw, ph) }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        whole.set(0, 0, width, height)
-        picture?.let { canvas.drawBitmap(it, null, whole, stretch) }
-    }
-
-    private fun paint(canvas: Canvas, w: Int, h: Int) {
-        val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        brush.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), palette.dusk.toInt(), palette.night.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), brush)
-        canvas.scale(w / 960f, h / 540f)
-
-        // A warm light behind the clock corner, and a cool one opposite, so the navy is not flat.
-        brush.shader = RadialGradient(820f, 20f, 520f, 0x38E6BC6A, 0x00E6BC6A, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, 960f, 540f, brush)
-        brush.shader = RadialGradient(120f, 500f, 460f, 0x30408CFF, 0x00408CFF, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, 960f, 540f, brush)
-
-        val gold = palette.gold.toInt() and 0xFFFFFF
-        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 0.9f
-            shader = LinearGradient(0f, 0f, 0f, 540f, intArrayOf(gold or (0x40 shl 24), gold or (0x1C shl 24), gold or (0x08 shl 24)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        }
-        val step = 60f
-        val r = step / 2f
-        val k = r * 0.7071f
-        val path = Path()
-        var y = 0f
-        while (y <= 540f + step) {
-            var x = 0f
-            while (x <= 960f + step) {
-                // One square standing on its corner, one lying flat: together the eight-pointed star.
-                path.moveTo(x, y - r); path.lineTo(x + r, y); path.lineTo(x, y + r); path.lineTo(x - r, y); path.close()
-                path.moveTo(x - k, y - k); path.lineTo(x + k, y - k); path.lineTo(x + k, y + k); path.lineTo(x - k, y + k); path.close()
-                x += step
-            }
-            y += step
-        }
-        canvas.drawPath(path, line)
+        const val WIDE = 84
+        const val HIGH = 126
     }
 }
 
@@ -305,129 +314,5 @@ class StarMark(context: Context, private val color: Int) : View(context) {
         path.moveTo(x - k, y - k); path.lineTo(x + k, y - k); path.lineTo(x + k, y + k); path.lineTo(x - k, y + k); path.close()
         brush.color = color
         canvas.drawPath(path, brush)
-    }
-}
-
-/**
- * The backdrop of the mosque look: deep teal, with two large rosettes of Islamic geometry on either side
- * of the clock, in faint gold. Painted once.
- */
-@SuppressLint("ViewConstructor")
-class Rosettes(context: Context, private val palette: Palette) : View(context) {
-    private var picture: Bitmap? = null
-    private val stretch = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val whole = android.graphics.Rect()
-
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-        if (w <= 0 || h <= 0) return
-        val pw = w.coerceIn(1, 1280)
-        val ph = (pw * h.toLong() / w).toInt().coerceAtLeast(1)
-        picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.RGB_565).also { paint(Canvas(it), pw, ph) }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        whole.set(0, 0, width, height)
-        picture?.let { canvas.drawBitmap(it, null, whole, stretch) }
-    }
-
-    private fun paint(canvas: Canvas, w: Int, h: Int) {
-        val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        brush.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), palette.dusk.toInt(), palette.night.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), brush)
-        canvas.scale(w / 960f, h / 540f)
-        brush.shader = RadialGradient(480f, 170f, 420f, 0x2EE9C987, 0x00E9C987, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, 960f, 540f, brush)
-
-        val gold = palette.gold.toInt() and 0xFFFFFF
-        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1f
-        }
-        // Each rosette: sixteen long petals turned around one centre, and three rings.
-        listOf(300f to 0x3A, 660f to 0x3A).forEach { (cx, alpha) ->
-            line.color = gold or (alpha shl 24)
-            val petal = android.graphics.RectF(cx - 22f, 170f - 120f, cx + 22f, 170f)
-            repeat(16) { i ->
-                canvas.save()
-                canvas.rotate(i * 22.5f, cx, 170f)
-                canvas.drawOval(petal, line)
-                canvas.restore()
-            }
-            canvas.drawCircle(cx, 170f, 120f, line)
-            canvas.drawCircle(cx, 170f, 62f, line)
-            line.color = gold or (0x22 shl 24)
-            canvas.drawCircle(cx, 170f, 134f, line)
-        }
-    }
-}
-
-/**
- * A mosque at dusk, for the prayer card of the mosque look: sky, crescent, stars, domes and minarets in
- * silhouette with lit windows. Drawn here from plain shapes, so it weighs nothing and belongs to us.
- */
-class MosqueArt(context: Context) : View(context) {
-    private val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-    private val path = Path()
-
-    override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        brush.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF1B1446.toInt(), 0xFF5B2A6E.toInt(), 0xFFE08A4A.toInt(), 0xFFF6C36B.toInt()), floatArrayOf(0f, 0.45f, 0.85f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w, h, brush)
-        brush.shader = null
-        // Design space 300 x 200, as wide as the picture and standing on its bottom edge.
-        val s = w / 300f
-        canvas.save()
-        canvas.translate((w - 300f * s) / 2f, h - 200f * s)
-        canvas.scale(s, s)
-
-        brush.color = 0xFFFFF3D6.toInt()
-        val random = Random(7)
-        repeat(26) {
-            brush.alpha = 90 + random.nextInt(150)
-            canvas.drawCircle(random.nextFloat() * 300f, -260f + random.nextFloat() * 350f, 1.2f + random.nextFloat() * 1.4f, brush)
-        }
-        // The crescent: a pale disc with a sky-coloured disc over its side.
-        brush.color = 0xFFFFF0C2.toInt()
-        canvas.drawCircle(210f, -120f, 22f, brush)
-        brush.color = 0xFF3A1F5E.toInt()
-        canvas.drawCircle(220f, -126f, 19f, brush)
-
-        val stone = 0xFF1A1238.toInt()
-        brush.color = stone
-        // Four minarets, the outer two taller.
-        listOf(38f to 60f, 92f to 86f, 208f to 86f, 262f to 60f).forEach { (x, top) ->
-            canvas.drawRect(x - 5f, top + 14f, x + 5f, 200f, brush)
-            canvas.drawRect(x - 8f, top + 30f, x + 8f, top + 35f, brush)
-            path.reset()
-            path.moveTo(x - 6f, top + 14f); path.lineTo(x, top); path.lineTo(x + 6f, top + 14f); path.close()
-            canvas.drawPath(path, brush)
-        }
-        // The wall, the great dome on its drum, and a smaller dome on each side.
-        canvas.drawRect(50f, 150f, 250f, 200f, brush)
-        canvas.drawRect(112f, 118f, 188f, 152f, brush)
-        canvas.drawOval(108f, 76f, 192f, 160f, brush)
-        canvas.drawRect(148.5f, 62f, 151.5f, 80f, brush)
-        canvas.drawOval(60f, 128f, 108f, 176f, brush)
-        canvas.drawOval(192f, 128f, 240f, 176f, brush)
-
-        // Lit door and windows, pointed at the top.
-        brush.color = 0xFFFFC56B.toInt()
-        fun arch(cx: Float, bottom: Float, half: Float, height: Float) {
-            path.reset()
-            path.moveTo(cx - half, bottom)
-            path.lineTo(cx - half, bottom - height * 0.6f)
-            path.quadTo(cx - half, bottom - height, cx, bottom - height)
-            path.quadTo(cx + half, bottom - height, cx + half, bottom - height * 0.6f)
-            path.lineTo(cx + half, bottom)
-            path.close()
-            canvas.drawPath(path, brush)
-        }
-        arch(150f, 200f, 13f, 40f)
-        listOf(72f, 96f, 204f, 228f).forEach { arch(it, 192f, 6f, 24f) }
-        listOf(124f, 176f).forEach { arch(it, 192f, 6f, 28f) }
-        listOf(132f, 150f, 168f).forEach { arch(it, 146f, 4f, 16f) }
-        canvas.restore()
     }
 }

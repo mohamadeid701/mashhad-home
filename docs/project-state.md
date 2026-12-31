@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.7.8 on branch `trial/0.7.8` (0.7.7 stays on `trial/0.7.7`)
+**Version**: 0.8.0 on branch `trial/0.8.0` (0.7.8 stays on `trial/0.7.8`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -111,6 +111,10 @@
 
 ## 0.7.8 (2026-12-31, branch `trial/0.7.8`)
 - Confirmed on the owner's box with 0.7.7: the service answers the Home button and survives a restart. It did not open the launcher at the start: two mistakes of ours, fixed here.
+
+## 0.8.0 (2026-12-31, branch `trial/0.8.0`)
+- Confirmed on the owner's box with 0.7.8: the launcher opens by itself after a restart, after a few seconds.
+- Four looks redrawn as scenes, live weather in the sky, uniform app icons, one menu tile. Smoothness on his box not seen yet.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

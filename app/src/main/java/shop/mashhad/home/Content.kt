@@ -96,3 +96,8 @@ object Hijri {
 private fun lines(name: String): List<String> =
     (Daily::class.java.classLoader!!.getResourceAsStream(name) ?: error("missing $name"))
         .bufferedReader(Charsets.UTF_8).useLines { seq -> seq.filter { it.isNotBlank() }.toList() }
+
+/** The short adhkar the owner chose for the Ramadan look (2026-12-27). */
+object ShortAdhkar {
+    val ALL = listOf("سبحان الله", "الحمد لله", "لا إله إلا الله", "الله أكبر", "أستغفر الله")
+}

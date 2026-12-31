@@ -380,4 +380,26 @@ class TrialLogicTest {
         // The way to now is always forward and never a whole day.
         for (m in 0 until 1440) assertTrue("$m ${path.opening(m)}", m - path.opening(m) in 15f..1320f)
     }
+
+    @Test
+    fun ramadanIsOneLookInFourColours() {
+        assertEquals(4, Palette.LOOKS.size)
+        assertEquals(4, Palette.RAMADAN.size)
+        assertEquals(1, Palette.LOOKS.count { it.ramadan })
+        // Every saved look still leads somewhere: a box that kept one of the four colours stays on it.
+        Palette.entries.forEach { p -> assertTrue(p.id, p in Palette.LOOKS || p in Palette.RAMADAN) }
+        assertEquals(Palette.DEFAULT, Palette.LOOKS.first())
+    }
+
+    @Test
+    fun theWeatherLightsTheSkyAndAnUnknownCodeLeavesItClear() {
+        assertEquals(0f, Air.of(0, 20).cover, 0f)
+        assertEquals(0f, Air.of(1234, 20).cover, 0f)
+        assertTrue(Air.of(3, 10).cover > Air.of(2, 10).cover)
+        assertTrue(Air.of(65, 9).rain > Air.of(61, 9).rain)
+        assertTrue(Air.of(73, -2).snow > 0f && Air.of(73, -2).rain == 0f)
+        assertTrue(Air.of(45, 4).fog > 0f)
+        // Every code that has words in Arabic, other than a clear sky, changes the picture too.
+        (0..99).filter { Weather.describe(it).isNotEmpty() && it != 0 }.forEach { assertTrue("$it", Air.of(it, 20).cover > 0f) }
+    }
 }

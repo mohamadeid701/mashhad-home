@@ -46,17 +46,13 @@ class HomeActivity : Activity() {
     /** The whole home screen: backdrop and content. Settings shrink it into a live preview. */
     private lateinit var stage: FrameLayout
     private lateinit var home: FrameLayout
-    private var lanterns: List<Lantern> = emptyList()
-    private var dhikr: DhikrArch? = null
     private var dailyCard: DailyCard? = null
     private var clockView: TextView? = null
-    /** The same time in the other form (12 or 24 hours), under the big clock of the mosque look. */
-    private var clockAltView: TextView? = null
     private var dateView: TextView? = null
     private var hijriView: TextView? = null
-    private var prayerBoard: PrayerBoard? = null
-    /** The backdrop of the horizon look, which also carries the prayer times. */
-    private var sky: HorizonSky? = null
+    /** The picture of the chosen look. It carries the prayer times and the time left. */
+    private var scene: Scene? = null
+    private var builtOn = ""
     private var weatherBoard: WeatherBoard? = null
     private var weatherAsked = 0L
     private var weatherFails = 0
@@ -85,11 +81,9 @@ class HomeActivity : Activity() {
             dateFormat.timeZone = zone
             // The big clock is the box's own clock. The prayer card names its city itself.
             clockView?.text = (if (state.clock12) clock12 else clock24).format(now)
-            clockAltView?.text = (if (state.clock12) clock24 else clock12).format(now)
             dateView?.text = dateFormat.format(now)
             hijriView?.text = Hijri.format(LocalDate.now(), state.hijriShift)
-            prayerBoard?.let { showPrayerTimes(it) }
-            sky?.let { showSky(it, state) }
+            scene?.let { showScene(it, state) }
             showWeather()
             val delay = 60_000L - (now.time % 60_000L)
             handler.postDelayed(this, delay.coerceIn(1_000L, 60_000L))
@@ -101,10 +95,9 @@ class HomeActivity : Activity() {
         override fun onReceive(context: android.content.Context, intent: Intent?) = startClock()
     }
 
-    /** Every 20 seconds the arch moves to the next dhikr, and the day card turns between ayah and hadith. */
+    /** Every 20 seconds the text of the day turns: ayah, hadith, and in Ramadan a short dhikr between them. */
     private val turn = object : Runnable {
         override fun run() {
-            dhikr?.next()
             dailyCard?.let { flip(it) }
             handler.postDelayed(this, TURN_EVERY)
         }
@@ -137,37 +130,28 @@ class HomeActivity : Activity() {
 
     /** The backdrop of the chosen look, and the empty layer above it. */
     private fun buildStage() {
-        Look.palette = store.load().palette
-        lanterns.forEach { it.still() }
+        val state = store.load()
+        Look.palette = state.palette
+        builtOn = builtFor(state)
         stage.removeAllViews()
-        sky = null
         root.setBackgroundColor(Look.NIGHT)
-        if (Look.palette.ramadan) {
-            stage.addView(NightSky(this, Look.palette), match())
-            // The two hang in the empty stretch between the date and the two small buttons.
-            lanterns = listOf(Lantern(this, Look.palette, 4_600L) to 250, Lantern(this, Look.palette, 5_700L) to 340).map { (lantern, x) ->
-                stage.addView(lantern, FrameLayout.LayoutParams(dp(Lantern.WIDTH.toInt()), dp(Lantern.HEIGHT.toInt()), Gravity.TOP or Gravity.LEFT).apply {
-                    leftMargin = dp(x - Lantern.WIDTH.toInt() / 2)
-                })
-                lantern
-            }
-        } else {
-            lanterns = emptyList()
-            if (Look.palette.horizon) stage.addView(HorizonSky(this, Look.palette, look.regular, look.bold).also { sky = it }, match())
-            else if (Look.palette.mosque) stage.addView(Rosettes(this, Look.palette), match())
-            else if (!store.load().cinema) stage.addView(StarLattice(this, Look.palette), match())
-            // Or the same backdrop as the Mashhad app, by choice in settings.
-            else stage.addView(ImageView(this).apply {
-                setImageResource(R.drawable.cinema_background)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-            }, match())
+        val picture = when {
+            Look.palette.horizon -> HorizonSky(this, Look.palette, look)
+            Look.palette.mosque -> ArcadeScene(this, Look.palette, look)
+            Look.palette.ramadan -> LanternScene(this, Look.palette, look)
+            else -> FilmScene(this, Look.palette, look, state.cinema)
         }
+        scene = picture
+        stage.addView(picture, match())
         home = FrameLayout(this)
         stage.addView(home, match())
         shownKey = null
         showHome()
         moveLanterns()
     }
+
+    /** The choices that need a new picture, and not only new words on it. */
+    private fun builtFor(state: HomeState) = "${state.palette.id} ${state.cinema}"
 
     override fun onResume() {
         super.onResume()
@@ -205,7 +189,6 @@ class HomeActivity : Activity() {
         }
         handler.removeCallbacks(tick)
         handler.removeCallbacks(turn)
-        lanterns.forEach { it.stop() }
         super.onPause()
     }
 
@@ -285,8 +268,7 @@ class HomeActivity : Activity() {
     }
 
     private fun moveLanterns() {
-        val move = store.load().lanternsMove
-        lanterns.forEach { if (move) it.start() else it.still() }
+        scene?.swing(store.load().lanternsMove)
     }
 
     /** One timer only: rebuilding the screen must not leave a second one running. */
@@ -385,102 +367,121 @@ class HomeActivity : Activity() {
         val focused = home.findFocus()
         val focusedApp = appTiles.entries.firstOrNull { it.value === focused }?.key
         appTiles.clear()
-        prayerBoard = null
         weatherBoard = null
-        dhikr = null
         dailyCard = null
         home.removeAllViews()
         // While a list or settings is open, the screen behind stays visible but out of the remote's reach.
         home.descendantFocusability = if (overlay == null) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
         val state = store.load()
-        clockAltView = null
-        if (Look.palette.horizon) {
-            showHorizonHome(state, focusedApp)
-            return
-        }
-        if (Look.palette.mosque) {
-            showMosqueHome(state, focusedApp)
-            return
-        }
-        val page = column().apply {
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            // Inside the part of the picture every TV shows (about 5% is lost at each edge on some sets).
-            setPadding(dp(40), dp(27), dp(40), dp(17))
-        }
+        val places = scene?.places ?: return
+        val page = FrameLayout(this).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
         home.addView(page, match())
 
-        // The top line is the clock and the date only. The two buttons stay, small, in the corner,
-        // so the cards below get the room (owner, 2026-12-30). The app's name is not shown here.
-        val settings = textButton(getString(R.string.settings), small = true) { openSettings(0) }.apply { tag = TAG_SETTINGS }
-        val header = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        clockView = label("--:--", 46f, Look.GOLD, true)
-        header.addView(clockView)
-        dateView = label("", 15f, Look.IVORY, false)
-        hijriView = label("", 15f, Look.GOLD, false)
+        // The clock with the two dates on the right, or alone in the middle with the dates at the right edge.
+        // About 5% of the picture is lost at each edge on some sets, so nothing stands closer than 40.
+        clockView = label("--:--", if (places.clockInMiddle) 58f else 50f, Look.IVORY, true).apply { lift(this) }
+        dateView = label("", 15f, Look.IVORY, false).apply { lift(this) }
+        hijriView = label("", 15f, Look.GOLD, false).apply { lift(this) }
         val dates = column()
         dates.addView(dateView)
         dates.addView(hijriView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
-        header.addView(dates, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
-        // The weather sits beside the date, behind a thin gold line, and only once there is a reading.
+        val corner = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        if (places.clockInMiddle) {
+            page.addView(row().apply { gravity = Gravity.CENTER; addView(clockView) }, FrameLayout.LayoutParams(WRAP, dp(66), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(places.head) })
+            corner.addView(dates)
+        } else {
+            corner.addView(clockView)
+            corner.addView(dates, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(16) })
+        }
+        page.addView(corner, FrameLayout.LayoutParams(WRAP, dp(60), Gravity.TOP or Gravity.RIGHT).apply { topMargin = dp(places.head); rightMargin = dp(40) })
+
         val weather = row().apply {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
-        weather.addView(View(this).apply { setBackgroundColor(Look.alpha(Look.GOLD, 0x66)) }, LinearLayout.LayoutParams(dp(1), dp(34)))
-        val degrees = label("", 30f, Look.IVORY, true)
-        weather.addView(degrees, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
-        val sky = label("", 15f, Look.IVORY, false)
-        val place = label("", 12f, Look.MUTED, false)
         val words = column()
-        words.addView(sky)
+        val air = label("", 15f, Look.IVORY, false).apply { lift(this) }
+        val place = label("", 13f, Look.IVORY, false).apply { lift(this) }
+        words.addView(air)
         words.addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
-        weather.addView(words, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(10) })
-        weatherBoard = WeatherBoard(weather, degrees, sky, place)
-        header.addView(weather, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        header.addView(settings)
-        page.addView(header, LinearLayout.LayoutParams(MATCH, dp(56)))
+        val degrees = label("", 34f, Look.IVORY, true).apply { lift(this) }
+        weather.addView(words)
+        weather.addView(degrees, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
+        weatherBoard = WeatherBoard(weather, degrees, air, place)
+        page.addView(weather, FrameLayout.LayoutParams(WRAP, dp(60), Gravity.TOP or Gravity.LEFT).apply { topMargin = dp(places.head); leftMargin = dp(40) })
 
-        // Right half: the text of the day. Left half: the prayer times. Either can be hidden, and keeps its half.
-        val right: View? = when {
-            !state.showDaily -> null
-            Look.palette.ramadan -> DhikrArch(this, Look.palette, look).also { dhikr = it }
-            else -> dayCard()
-        }
-        val left: View? = if (state.showPrayer) prayerCard(state) else null
-        if (right != null || left != null) {
-            val cards = row()
-            cards.addView(right ?: View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
-            cards.addView(left ?: View(this), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = dp(14) })
-            page.addView(gap(12))
-            page.addView(cards, LinearLayout.LayoutParams(MATCH, dp(236)))
-        }
+        if (state.showDaily) page.addView(dayBand(places), FrameLayout.LayoutParams(dp(places.bandWidth), dp(places.bandHeight), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(places.band) })
+        page.addView(appRow(state), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(14) })
 
-        page.addView(gap(14))
-        page.addView(heading(getString(R.string.apps), 17f))
-        page.addView(gap(4))
-        // The row runs to both screen edges, past the page padding, so tiles slide under the edge.
-        page.addView(appRow(state), LinearLayout.LayoutParams(MATCH, WRAP).apply {
-            marginStart = -dp(40)
-            marginEnd = -dp(40)
-        })
-
-        wireHome(page, settings, focusedApp)
-    }
-
-    /** The remote has two lines: the buttons on top, and the apps. The screen opens on Mashhad. */
-    private fun wireHome(page: View, settings: View, focusedApp: String?) {
-        val appButtons = ArrayList<View>()
-        collectTagged(page, TAG_APP, appButtons)
-        appButtons.forEach { it.nextFocusUpId = settings.id }
-        settings.nextFocusDownId = appButtons.firstOrNull()?.id ?: settings.id
+        scene?.let { showScene(it, state) }
         if (overlay == null) {
-            // Wait for layout: the row can only place itself on a tile once its width is known,
-            // and asking earlier leaves the tile off screen.
-            val start = appTiles[focusedApp] ?: appButtons.firstOrNull()
-            if (start == null) settings.requestFocus() else start.post { if (overlay == null) start.requestFocus() }
+            // The screen opens on Mashhad, the first of the row. The remote stops on nothing above the row.
+            // Wait for layout: the row can only place itself on an app once its width is known.
+            val start = appTiles[focusedApp] ?: appTiles.values.firstOrNull()
+            start?.post { if (overlay == null) start.requestFocus() }
         }
         startClock()
+    }
+
+    /** A soft shadow, so words read on a bright sky as well as on a dark one. */
+    private fun lift(view: TextView) = view.setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), 0x8C000000.toInt())
+
+    /** The text of the day under the picture. Shown only: the full text is under «القائمة». */
+    private fun dayBand(places: Scene.Places): View {
+        val band = column().apply { gravity = Gravity.CENTER }
+        val text = scripture(22f, 3).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1f)
+            lift(this)
+        }
+        band.addView(text, LinearLayout.LayoutParams(MATCH, WRAP))
+        val foot = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        val title = label("", 12f, Look.GOLD, true)
+        val star = StarMark(this, Look.GOLD)
+        val source = label("", 12f, Look.MUTED, false)
+        foot.addView(title)
+        foot.addView(star, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginStart = dp(8); marginEnd = dp(8) })
+        foot.addView(source)
+        band.addView(foot, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
+
+        val today = LocalDate.now()
+        val ayah = Daily.ayahOf(today).let { DayText(getString(R.string.ayah_today), it.text, it.source) }
+        val hadith = Daily.hadithOf(today).let { DayText(getString(R.string.hadith_today), it.text, it.source) }
+        val texts = if (!Look.palette.ramadan) listOf(ayah, hadith)
+        // In Ramadan a short dhikr comes after each of them, as the owner chose for that look.
+        else ShortAdhkar.ALL.flatMapIndexed { i, dhikr -> listOf(if (i % 2 == 0) ayah else hadith, DayText(getString(R.string.dhikr), dhikr, "")) }
+        dailyCard = DailyCard(title, text, source, star, texts, places).also { fill(it) }
+        return band
+    }
+
+    /** Gives the picture this minute: the prayers, the time left, and the weather that lights it. */
+    private fun showScene(view: Scene, state: HomeState) {
+        val city = Cities.byId(state.cityId)
+        if (city == null) {
+            val now = Calendar.getInstance()
+            val hint = if (state.showPrayer) getString(R.string.choose_in_settings) else ""
+            view.show(Scene.Moment(Scene.PLAIN_DAY, emptyList(), emptyList(), now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), -1, "", "", named = false, hint = hint))
+            return
+        }
+        val now = ZonedDateTime.now(city.zoneId())
+        val t = Prayer.times(city, now.toLocalDate(), state.prayerMethod(city), state.hanafiAsr(city))
+        val all = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha)
+        val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha).map { getString(it) }
+        val minute = now.hour * 60 + now.minute
+        val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
+        val nextName = names[if (next.index >= SUNRISE) next.index + 1 else next.index]
+        // The big clock is the box's own. When the city keeps another time, the words say whose times these are.
+        val elsewhere = now.offset.totalSeconds * 1000 != java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
+        val leftFor = getString(R.string.left_for, nextName) + if (elsewhere) " · " + getString(R.string.by_time_of, city.name) else ""
+        val left = if (next.minutes < 60) getString(R.string.minutes, next.minutes) else getString(R.string.hours_minutes, next.minutes / 60, next.minutes % 60)
+        val reading = if (state.showWeather) store.weather()?.takeIf { it.cityId == city.id && System.currentTimeMillis() - it.atMillis in 0..Weather.SHOWN_FOR } else null
+        view.show(
+            Scene.Moment(
+                all.map { Prayer.minutesOf(it) }, names, all, minute, Prayer.current(all, minute), leftFor, left,
+                named = state.showPrayer,
+                air = reading?.let { Air.of(it.code, it.degrees) } ?: Air.CLEAR,
+            ),
+        )
     }
 
     /** Behind the one tile that is ours: the adhkar, the settings, and the way into the box's own settings. */
@@ -504,337 +505,34 @@ class HomeActivity : Activity() {
         }
     }
 
-    /**
-     * The horizon look, designed for him at his asking (2026-12-31). The sky behind carries the prayers and the
-     * time left ([HorizonSky]). Above it stand the clock and the weather, under the horizon the text of the day,
-     * and then the apps. The remote stops only on the apps.
-     */
-    private fun showHorizonHome(state: HomeState, focusedApp: String?) {
-        val page = FrameLayout(this).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        home.addView(page, match())
-
-        val clock = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        clockView = label("--:--", 50f, Look.IVORY, true)
-        clock.addView(clockView)
-        val dates = column()
-        dateView = label("", 15f, Look.IVORY, false)
-        hijriView = label("", 15f, Look.GOLD, false)
-        dates.addView(dateView)
-        dates.addView(hijriView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
-        clock.addView(dates, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(16) })
-        page.addView(clock, FrameLayout.LayoutParams(WRAP, dp(60), Gravity.TOP or Gravity.RIGHT).apply { topMargin = dp(26); rightMargin = dp(40) })
-
-        val weather = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-        }
-        val words = column()
-        val air = label("", 15f, Look.IVORY, false)
-        val place = label("", 13f, Look.IVORY, false)
-        words.addView(air)
-        words.addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
-        val degrees = label("", 34f, Look.IVORY, true)
-        weather.addView(words)
-        weather.addView(degrees, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
-        weatherBoard = WeatherBoard(weather, degrees, air, place)
-        page.addView(weather, FrameLayout.LayoutParams(WRAP, dp(60), Gravity.TOP or Gravity.LEFT).apply { topMargin = dp(26); leftMargin = dp(40) })
-
-        if (state.showDaily) {
-            val band = column().apply { gravity = Gravity.CENTER }
-            val text = scripture(22f, 3).apply {
-                gravity = Gravity.CENTER
-                setLineSpacing(0f, 1f)
-            }
-            band.addView(text, LinearLayout.LayoutParams(MATCH, WRAP))
-            val foot = row().apply { gravity = Gravity.CENTER_VERTICAL }
-            val title = label("", 12f, Look.GOLD, true)
-            val source = label("", 12f, Look.MUTED, false)
-            foot.addView(title)
-            foot.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginStart = dp(8); marginEnd = dp(8) })
-            foot.addView(source)
-            band.addView(foot, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
-            page.addView(band, FrameLayout.LayoutParams(dp(BAND_WIDTH), dp(BAND_HEIGHT), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(288) })
-            val today = LocalDate.now()
-            dailyCard = DailyCard(title, text, source, Daily.ayahOf(today), Daily.hadithOf(today), fitted = true).also { fill(it) }
-        }
-
-        page.addView(appRow(state, ownTiles = true), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(14) })
-        sky?.let { showSky(it, state) }
-        if (overlay == null) {
-            val start = appTiles[focusedApp] ?: appTiles.values.firstOrNull()
-            start?.post { if (overlay == null) start.requestFocus() }
-        }
-        startClock()
-    }
-
-    /** Gives the sky this minute: its light, the prayers on the sun's way, and the time left. */
-    private fun showSky(view: HorizonSky, state: HomeState) {
-        val city = Cities.byId(state.cityId)
-        if (city == null) {
-            val now = Calendar.getInstance()
-            view.show(HorizonSky.Moment(HorizonSky.PLAIN_DAY, emptyList(), emptyList(), now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), -1, "", "", named = false))
-            return
-        }
-        val now = ZonedDateTime.now(city.zoneId())
-        val t = Prayer.times(city, now.toLocalDate(), state.prayerMethod(city), state.hanafiAsr(city))
-        val all = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha)
-        val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha).map { getString(it) }
-        val minute = now.hour * 60 + now.minute
-        val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
-        val nextName = names[if (next.index >= SUNRISE) next.index + 1 else next.index]
-        val elsewhere = now.offset.totalSeconds * 1000 != java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
-        val leftFor = getString(R.string.left_for, nextName) + if (elsewhere) " · " + getString(R.string.by_time_of, city.name) else ""
-        val left = if (next.minutes < 60) getString(R.string.minutes, next.minutes) else getString(R.string.hours_minutes, next.minutes / 60, next.minutes % 60)
-        view.show(HorizonSky.Moment(all.map { Prayer.minutesOf(it) }, names, all, minute, Prayer.current(all, minute), leftFor, left, named = state.showPrayer))
-    }
-
-    /**
-     * The mosque look (owner's picture, 2026-12-31): the clock and the dates in the middle, the text of the day
-     * with the two buttons on the right, the prayer card with a mosque at dusk on the left, the apps in a glass bar.
-     */
-    private fun showMosqueHome(state: HomeState, focusedApp: String?) {
-        val page = column().apply {
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(40), dp(27), dp(40), dp(22))
-        }
-        home.addView(page, match())
-        val top = row()
-
-        // Right: the ayah or hadith of the day. Display only, like the prayer card: the remote stops on nothing
-        // up here. Settings and adhkar are behind one tile in the app row (owner, 2026-12-31).
-        val side = card(column()).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        if (state.showDaily) {
-            val head = row().apply { gravity = Gravity.CENTER_VERTICAL }
-            head.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(9), dp(9)))
-            val title = label("", 15f, Look.GOLD, true)
-            head.addView(title, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8); marginEnd = dp(8) })
-            head.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(9), dp(9)))
-            side.addView(head, LinearLayout.LayoutParams(WRAP, WRAP))
-            val text = scripture(18f, 5).apply { gravity = Gravity.CENTER }
-            side.addView(text, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(2) })
-            val source = label("", 11f, Look.MUTED, false)
-            side.addView(source, LinearLayout.LayoutParams(WRAP, WRAP))
-            val today = LocalDate.now()
-            dailyCard = DailyCard(title, text, source, Daily.ayahOf(today), Daily.hadithOf(today)).also { fill(it) }
-        } else {
-            side.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        }
-        top.addView(side, LinearLayout.LayoutParams(dp(250), MATCH))
-
-        // Middle: the clock, the same time in the other form, the two dates, and the weather.
-        val middle = column().apply { gravity = Gravity.CENTER }
-        clockView = label("--:--", 76f, Look.GOLD, true)
-        middle.addView(clockView, LinearLayout.LayoutParams(WRAP, WRAP))
-        clockAltView = label("", 20f, Look.IVORY, false)
-        middle.addView(clockAltView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) })
-        dateView = label("", 17f, Look.IVORY, false)
-        middle.addView(dateView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(12) })
-        hijriView = label("", 17f, Look.GOLD, false)
-        middle.addView(hijriView, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
-        val weather = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-        }
-        val degrees = label("", 20f, Look.IVORY, true)
-        val sky = label("", 14f, Look.IVORY, false)
-        val place = label("", 12f, Look.MUTED, false)
-        weather.addView(degrees)
-        weather.addView(sky, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
-        weather.addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
-        weatherBoard = WeatherBoard(weather, degrees, sky, place)
-        middle.addView(weather, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(12) })
-        top.addView(middle, LinearLayout.LayoutParams(0, MATCH, 1f))
-
-        // Left: the prayer card.
-        if (state.showPrayer) top.addView(mosquePrayerCard(state), LinearLayout.LayoutParams(dp(330), MATCH))
-        else top.addView(View(this), LinearLayout.LayoutParams(dp(330), MATCH))
-        page.addView(top, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        page.addView(gap(16))
-        val bar = FrameLayout(this).apply {
-            background = look.panel(22)
-            clipToOutline = true
-            outlineProvider = rounded(22)
-        }
-        bar.addView(appRow(state, ownTiles = true), FrameLayout.LayoutParams(MATCH, WRAP))
-        page.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        if (overlay == null) {
-            val start = appTiles[focusedApp] ?: appTiles.values.firstOrNull()
-            start?.post { if (overlay == null) start.requestFocus() }
-        }
-        startClock()
-    }
-
-    /** The prayer card of the mosque look: the picture beside the current prayer, and all the times under them. */
-    private fun mosquePrayerCard(state: HomeState): View {
-        val city = Cities.byId(state.cityId)
-        val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
-        val card = card(column())
-        val art = MosqueArt(this).apply {
-            clipToOutline = true
-            outlineProvider = rounded(12)
-        }
-        if (city == null) {
-            card.addView(art, LinearLayout.LayoutParams(MATCH, 0, 1f))
-            val hint = if (country == null) getString(R.string.pick_country) else "${country.name} · ${getString(R.string.pick_city)}"
-            card.addView(label(hint, 17f, Look.GOLD, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10) })
-            card.addView(label(getString(R.string.choose_in_settings), 12f, Look.MUTED, false))
-            return card
-        }
-        val upper = row()
-        val words = column().apply { gravity = Gravity.CENTER_VERTICAL }
-        val place = label("", 11f, Look.MUTED, false)
-        words.addView(place)
-        val current = label("", 21f, Look.IVORY, true)
-        words.addView(current, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) })
-        val leftFor = label("", 12f, Look.MUTED, false)
-        words.addView(leftFor, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10) })
-        val left = label("", 27f, Look.GOLD, true)
-        words.addView(left)
-        upper.addView(words, LinearLayout.LayoutParams(0, MATCH, 1f))
-        upper.addView(art, LinearLayout.LayoutParams(dp(150), MATCH).apply { marginStart = dp(10) })
-        card.addView(upper, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha)
-        val cells = ArrayList<LinearLayout>()
-        val nameViews = ArrayList<TextView>()
-        val timeViews = ArrayList<TextView>()
-        val table = row()
-        names.forEach { name ->
-            val cell = column().apply { gravity = Gravity.CENTER }
-            val nameView = label(getString(name), 11f, Look.MUTED, false)
-            val timeView = label("--:--", 14f, Look.IVORY, true)
-            cell.addView(nameView)
-            cell.addView(timeView)
-            cells += cell
-            nameViews += nameView
-            timeViews += timeView
-            table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(2) })
-        }
-        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(10) })
-        val board = PrayerBoard(city, state.prayerMethod(city), state.hanafiAsr(city), names.map { getString(it) }, cells, nameViews, timeViews, current, leftFor, left, place, listOfNotNull(country?.name, city.name).joinToString(" · "))
-        prayerBoard = board
-        showPrayerTimes(board)
-        return card
-    }
-
-    /** The ayah and the hadith of today, turning between the two. The full text is under «الأذكار». */
-    private fun dayCard(): View {
-        // Shown only: the remote does not stop on it (owner, 2026-12-31). The full text is under «الأذكار».
-        val card = card(column()).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        // Title between two small stars, the text in the middle, then a thin gold line with a star, and the source.
-        val top = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(11), dp(11)))
-        val title = label("", 18f, Look.GOLD, true)
-        top.addView(title, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(10); marginEnd = dp(10) })
-        top.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(11), dp(11)))
-        card.addView(top, LinearLayout.LayoutParams(WRAP, WRAP))
-        val text = scripture(24f, 3).apply { gravity = Gravity.CENTER }
-        card.addView(text, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(4) })
-        val divider = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        divider.addView(View(this).apply { setBackgroundColor(Look.alpha(Look.GOLD, 0x66)) }, LinearLayout.LayoutParams(dp(70), dp(1)))
-        divider.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(8); marginEnd = dp(8) })
-        divider.addView(View(this).apply { setBackgroundColor(Look.alpha(Look.GOLD, 0x66)) }, LinearLayout.LayoutParams(dp(70), dp(1)))
-        card.addView(divider, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(8) })
-        val source = label("", 13f, Look.MUTED, false)
-        card.addView(source, LinearLayout.LayoutParams(WRAP, WRAP))
-        val today = LocalDate.now()
-        val board = DailyCard(title, text, source, Daily.ayahOf(today), Daily.hadithOf(today))
-        fill(board)
-        dailyCard = board
-        return card
-    }
-
     private fun fill(board: DailyCard) {
-        val entry = if (board.onAyah) board.ayah else board.hadith
-        board.title.text = getString(if (board.onAyah) R.string.ayah_today else R.string.hadith_today)
-        if (board.fitted) board.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, fittingSize(entry.text))
+        val entry = board.texts[board.at % board.texts.size]
+        board.title.text = entry.title
+        board.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, fittingSize(entry.text, board.places))
         board.text.text = entry.text
         board.source.text = entry.source
+        val named = entry.source.isNotEmpty()
+        board.star.visibility = if (named) View.VISIBLE else View.GONE
+        board.source.visibility = if (named) View.VISIBLE else View.GONE
     }
 
-    /** The largest size at which the whole text stands in the band of the horizon look. */
-    private fun fittingSize(value: String): Float {
+    /** The largest size at which the whole text stands in the band of this look. */
+    private fun fittingSize(value: String, places: Scene.Places): Float {
         val ink = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = look.naskh }
-        return listOf(25f, 23f, 21f, 19f, 17f).firstOrNull { size ->
+        return listOf(26f, 24f, 22f, 20f, 18.5f, 17f).firstOrNull { size ->
             ink.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)
             @Suppress("DEPRECATION")
-            val laid = android.text.StaticLayout(value, ink, dp(BAND_WIDTH), android.text.Layout.Alignment.ALIGN_CENTER, 1f, 0f, true)
-            laid.lineCount <= 3 && laid.height <= dp(BAND_HEIGHT - 20)
+            val laid = android.text.StaticLayout(value, ink, dp(places.bandWidth), android.text.Layout.Alignment.ALIGN_CENTER, 1f, 0f, true)
+            laid.lineCount <= 3 && laid.height <= dp(places.bandHeight - 20)
         } ?: 15f
     }
 
     private fun flip(board: DailyCard) {
-        board.onAyah = !board.onAyah
+        board.at++
         board.text.animate().alpha(0f).setDuration(350L).withEndAction {
             fill(board)
             board.text.animate().alpha(1f).setDuration(350L).start()
         }.start()
-    }
-
-    /**
-     * The prayer card. On top: which prayer time it is now, and how long is left until the next one.
-     * Below: all the times, with the current one marked.
-     */
-    private fun prayerCard(state: HomeState): View {
-        val city = Cities.byId(state.cityId)
-        val country = Cities.countryById(state.countryId) ?: city?.let { Cities.countryById(it.countryId) }
-        // Shown only: the remote does not stop on it (owner, 2026-12-31). The place is chosen in settings.
-        val card = card(column())
-        val top = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(heading(getString(R.string.prayer), 18f), LinearLayout.LayoutParams(0, WRAP, 1f))
-        card.addView(top)
-        if (city == null) {
-            val hint = if (country == null) getString(R.string.pick_country) else "${country.name} · ${getString(R.string.pick_city)}"
-            card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-            card.addView(label(hint, 20f, Look.GOLD, true))
-            card.addView(label(getString(R.string.choose_in_settings), 13f, Look.MUTED, false))
-            card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-            return card
-        }
-        val place = label("", 13f, Look.GOLD, false)
-        top.addView(place)
-
-        // Now, on the right: the prayer time we are in. On the left: the time left until the next one.
-        val now = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        val nowCol = column()
-        nowCol.addView(label(getString(R.string.now), 13f, Look.MUTED, false))
-        val current = label("", 25f, Look.IVORY, true)
-        nowCol.addView(current)
-        now.addView(nowCol, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val leftCol = column().apply { gravity = Gravity.END }
-        val leftFor = label("", 13f, Look.MUTED, false)
-        val left = label("", 29f, Look.GOLD, true)
-        leftCol.addView(leftFor)
-        leftCol.addView(left)
-        now.addView(leftCol)
-        card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        card.addView(now)
-        card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-
-        val names = listOf(R.string.fajr, R.string.sunrise, R.string.dhuhr, R.string.asr, R.string.maghrib, R.string.isha)
-        val cells = ArrayList<LinearLayout>()
-        val nameViews = ArrayList<TextView>()
-        val timeViews = ArrayList<TextView>()
-        val table = row()
-        names.forEach { name ->
-            val cell = column().apply { gravity = Gravity.CENTER }
-            val nameView = label(getString(name), 12f, Look.MUTED, false)
-            val timeView = label("--:--", 17f, Look.IVORY, true)
-            cell.addView(nameView)
-            cell.addView(timeView)
-            cells += cell
-            nameViews += nameView
-            timeViews += timeView
-            table.addView(cell, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (cells.size > 1) marginStart = dp(4) })
-        }
-        card.addView(table, LinearLayout.LayoutParams(MATCH, dp(54)))
-
-        val board = PrayerBoard(city, state.prayerMethod(city), state.hanafiAsr(city), names.map { getString(it) }, cells, nameViews, timeViews, current, leftFor, left, place, listOfNotNull(country?.name, city.name).joinToString(" · "))
-        prayerBoard = board
-        showPrayerTimes(board)
-        return card
     }
 
     /**
@@ -887,36 +585,8 @@ class HomeActivity : Activity() {
         }.start()
     }
 
-    /** Fills the times, the current prayer and the time left. Runs every minute with the clock. */
-    private fun showPrayerTimes(board: PrayerBoard) {
-        val now = ZonedDateTime.now(board.city.zoneId())
-        val t = Prayer.times(board.city, now.toLocalDate(), board.method, board.hanafiAsr)
-        // A launcher stays on screen for days, so the times follow the date without a rebuild.
-        val all = listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha)
-        all.forEachIndexed { index, value -> board.times[index].text = value }
-        // The big clock is the box's own. When the city keeps another time, the card says whose times these are.
-        val elsewhere = now.offset.totalSeconds * 1000 != java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
-        board.place.text = if (elsewhere) getString(R.string.by_time_of, board.city.name) else board.placeName
-        val minute = now.hour * 60 + now.minute
-        val current = Prayer.current(all, minute)
-        val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
-        val nextCell = if (next.index >= SUNRISE) next.index + 1 else next.index
-        board.cells.forEachIndexed { index, cell ->
-            val isNow = index == current
-            cell.background = if (isNow) look.nowPrayer() else null
-            board.names[index].setTextColor(if (isNow) Look.NIGHT else Look.MUTED)
-            board.names[index].typeface = if (isNow) look.bold else look.regular
-            board.times[index].setTextColor(if (isNow) Look.NIGHT else Look.IVORY)
-        }
-        // Fajr ends at sunrise, so between sunrise and dhuhr no prayer time is running.
-        board.current.text = if (current == SUNRISE) getString(R.string.after_sunrise) else getString(R.string.time_of, board.titles[current])
-        board.leftFor.text = getString(R.string.left_for, board.titles[nextCell])
-        board.left.text = if (next.minutes < 60) getString(R.string.minutes, next.minutes)
-        else getString(R.string.hours_minutes, next.minutes / 60, next.minutes % 60)
-    }
-
     /** Mashhad first, then every other app by name. */
-    private fun appRow(state: HomeState, ownTiles: Boolean = false): View {
+    private fun appRow(state: HomeState): View {
         val installed = installedMax().map { it.packageName }
         val mashhad = MaxCatalog.forRow(installed, state.chosenPackage)
         val all = AppList.load(this)
@@ -929,34 +599,31 @@ class HomeActivity : Activity() {
         rowOrder = others.map { it.packageName }
         val strip = row().apply { setPadding(dp(40), dp(10), dp(40), dp(10)) }
         val first = if (ours != null) {
-            appTile(ours.label.let { getString(R.string.mashhad_app) }, ours.banner, ours.icon, true) { launchApp(ours) }
+            appTile(getString(R.string.mashhad_app), ours.icon, true) { launchApp(ours) }
         } else {
             // Not installed: the approved logo, from its file and untouched, opens the official download.
-            appTile(getString(R.string.get_mashhad), getDrawable(R.drawable.mashhad_logo), null, true) { downloadOfficial() }
+            appTile(getString(R.string.get_mashhad), getDrawable(R.drawable.mashhad_logo)!!, true) { downloadOfficial() }
         }
         appTiles[mashhad ?: "mashhad-download"] = first
         strip.addView(first, tileParams())
-        if (ownTiles) {
-            // Where the look has no buttons on top, one tile stands here for the two: settings and adhkar.
-            val sign = if (Look.palette.horizon) MenuSign(Look.GOLD, intArrayOf(0xFF24477A.toInt(), 0xFF0E1D3A.toInt())) else MenuSign(Look.GOLD)
-            val menu = appTile(getString(R.string.menu), null, sign, false) { openMenu() }.apply { tag = TAG_SETTINGS }
-            appTiles["own-menu"] = menu
-            strip.addView(menu, tileParams().apply { marginStart = tileGap() })
-        }
+        // One tile stands here for the two that are ours: the adhkar and the settings (owner, 2026-12-31).
+        val menu = appTile(getString(R.string.menu), MenuSign(Look.GOLD, intArrayOf(Look.SIGN_TOP, Look.SIGN_LOW)), false) { openMenu() }.apply { tag = TAG_SETTINGS }
+        appTiles["own-menu"] = menu
+        strip.addView(menu, tileParams().apply { marginStart = tileGap() })
         // A TV set or a receiver that tells Android about its sockets and tuner gets one tile for them.
         if (TvInputs.list(this).isNotEmpty()) {
-            val tile = appTile(getString(R.string.inputs), null, getDrawable(android.R.drawable.ic_menu_slideshow), false) { openInputs() }
+            val tile = appTile(getString(R.string.inputs), getDrawable(android.R.drawable.ic_menu_slideshow)!!, false) { openInputs() }
             appTiles["tv-inputs"] = tile
             strip.addView(tile, tileParams().apply { marginStart = tileGap() })
         }
         others.forEach { app ->
-            val tile = appTile(app.label, app.banner, app.icon, false) { if (movingApp == null) launchApp(app) }
+            val tile = appTile(app.label, app.icon, false) { if (movingApp == null) launchApp(app) }
             // A long press on OK: move the app along the row, or remove it from the box.
             tile.setOnLongClickListener {
                 openAppMenu(app)
                 true
             }
-            if (app.packageName == movingApp) tile.background = if (Look.palette.horizon) look.tile(true) else look.nowPrayer()
+            if (app.packageName == movingApp) tile.background = look.tile(true)
             appTiles[app.packageName] = tile
             strip.addView(tile, tileParams().apply { marginStart = tileGap() })
         }
@@ -969,12 +636,12 @@ class HomeActivity : Activity() {
         }
     }
 
-    private fun tileParams() = if (Look.palette.horizon) LinearLayout.LayoutParams(dp(92), dp(108)) else LinearLayout.LayoutParams(dp(124), dp(100))
+    private fun tileParams() = LinearLayout.LayoutParams(dp(92), dp(108))
 
-    private fun tileGap() = if (Look.palette.horizon) dp(6) else dp(12)
+    private fun tileGap() = dp(6)
 
-    /** The horizon look: every app is the same rounded square with its name under it, whatever shape it came in. */
-    private fun iconTile(name: String, icon: Drawable, ours: Boolean, onOk: () -> Unit): View {
+    /** Every app is the same rounded square with its name under it, whatever shape it came in. */
+    private fun appTile(name: String, icon: Drawable, ours: Boolean, onOk: () -> Unit): View {
         val picture = ImageView(this).apply {
             setImageBitmap(AppIcon.of(icon, dp(72)))
             scaleType = ImageView.ScaleType.FIT_XY
@@ -998,44 +665,6 @@ class HomeActivity : Activity() {
             }
             setOnClickListener { onOk() }
         }
-    }
-
-    private fun appTile(name: String, wide: Drawable?, icon: Drawable?, ours: Boolean, onOk: () -> Unit): View {
-        if (Look.palette.horizon) (icon ?: wide)?.let { return iconTile(name, it, ours, onOk) }
-        fun shape(focused: Boolean) = if (ours) look.ours(focused) else look.tile(focused)
-        val tile = column().apply {
-            id = View.generateViewId()
-            gravity = Gravity.CENTER
-            isFocusable = true
-            // Also when the box was last touched by a mouse or air-remote pointer: the first screen still opens on Mashhad.
-            isFocusableInTouchMode = true
-            tag = TAG_APP
-            setPadding(dp(8), dp(8), dp(8), dp(6))
-            background = shape(false)
-            setOnFocusChangeListener { view, focused ->
-                view.background = shape(focused)
-                grow(view, focused, 1.06f)
-            }
-            setOnClickListener { onOk() }
-        }
-        if (wide != null) {
-            // A TV app brings a wide picture made for launchers. It fills the tile like a poster.
-            tile.addView(ImageView(this).apply {
-                setImageDrawable(wide)
-                scaleType = if (icon == null) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-                clipToOutline = true
-                outlineProvider = rounded(8)
-            }, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        } else {
-            tile.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-            tile.addView(ImageView(this).apply {
-                setImageDrawable(icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }, LinearLayout.LayoutParams(dp(44), dp(44)))
-            tile.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        }
-        tile.addView(label(name, 13f, if (ours) Look.GOLD else Look.IVORY, ours).apply { gravity = Gravity.CENTER })
-        return tile
     }
 
     // ---- Lists that open over the home screen ----
@@ -1242,11 +871,11 @@ class HomeActivity : Activity() {
             openSettings(at)
         }
         val rows = ArrayList<Setting>()
-        // The adhkar and the full text of the day live here now: the top of the home screen keeps one button (owner, 2026-12-31).
-        rows += Setting(getString(R.string.adhkar), getString(R.string.open)) { openAdhkar(0, again) }
-        val looks = Palette.entries
+        // Ramadan is one look in four colours, so its colours are a line of their own.
+        val looks = Palette.LOOKS
+        val chosenLook = looks.indexOfFirst { it == state.palette || it.ramadan && state.palette.ramadan }
         rows += Setting(getString(R.string.set_look), lookName(state.palette)) {
-            change(state.copy(paletteId = looks[(looks.indexOf(state.palette) + 1) % looks.size].id))
+            change(state.copy(paletteId = looks[(chosenLook + 1) % looks.size].id))
         }
         if (!state.palette.ramadan && !state.palette.mosque && !state.palette.horizon) {
             rows += Setting(getString(R.string.set_backdrop), getString(if (state.cinema) R.string.backdrop_cinema else R.string.backdrop_islamic)) {
@@ -1254,6 +883,10 @@ class HomeActivity : Activity() {
             }
         }
         if (state.palette.ramadan) {
+            val colours = Palette.RAMADAN
+            rows += Setting(getString(R.string.ramadan_colour), colourName(state.palette)) {
+                change(state.copy(paletteId = colours[(colours.indexOf(state.palette) + 1) % colours.size].id))
+            }
             rows += Setting(getString(R.string.lanterns), getString(if (state.lanternsMove) R.string.lanterns_move else R.string.lanterns_still)) {
                 change(state.copy(lanternsMove = !state.lanternsMove))
             }
@@ -1335,19 +968,27 @@ class HomeActivity : Activity() {
         return rows
     }
 
-    private fun lookName(palette: Palette): String = when (palette) {
-        Palette.MASHHAD -> getString(R.string.look_mashhad)
-        Palette.PURPLE -> getString(R.string.look_ramadan, getString(R.string.colour_purple))
-        Palette.GREEN -> getString(R.string.look_ramadan, getString(R.string.colour_green))
-        Palette.NAVY -> getString(R.string.look_ramadan, getString(R.string.colour_navy))
-        Palette.WINE -> getString(R.string.look_ramadan, getString(R.string.colour_wine))
-        Palette.MOSQUE -> getString(R.string.look_mosque)
-        Palette.HORIZON -> getString(R.string.look_horizon)
-    }
+    private fun lookName(palette: Palette): String = getString(
+        when {
+            palette.horizon -> R.string.look_horizon
+            palette.mosque -> R.string.look_mosque
+            palette.ramadan -> R.string.look_ramadan
+            else -> R.string.look_mashhad
+        },
+    )
+
+    private fun colourName(palette: Palette): String = getString(
+        when (palette) {
+            Palette.GREEN -> R.string.colour_green
+            Palette.NAVY -> R.string.colour_navy
+            Palette.WINE -> R.string.colour_wine
+            else -> R.string.colour_purple
+        },
+    )
 
     /** Redraws the home screen behind settings after a choice. A new look needs a new backdrop too. */
     private fun applyChange() {
-        if (store.load().palette != Look.palette) buildStage() else refreshHome()
+        if (builtFor(store.load()) != builtOn) buildStage() else refreshHome()
         moveLanterns()
         startClock()
     }
@@ -1677,45 +1318,11 @@ class HomeActivity : Activity() {
         ""
     }
 
-    /** A glass panel like the ones in the Mashhad app. */
-    private fun <T : LinearLayout> card(layout: T): T = layout.apply {
-        id = View.generateViewId()
-        setPadding(dp(18), dp(14), dp(18), dp(14))
-        background = look.panel()
-        isFocusable = false
-        clipChildren = false
-        clipToPadding = false
-    }
-
     /** A title with the short gold bar the Mashhad app puts beside its section names. */
     private fun heading(value: String, sizeSp: Float): LinearLayout = row().apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(View(context).apply { background = look.bar() }, LinearLayout.LayoutParams(dp(4), dp((sizeSp * 0.95f).toInt())))
         addView(label(value, sizeSp, Look.IVORY, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
-    }
-
-    private fun textButton(value: String, small: Boolean = false, onOk: () -> Unit): TextView {
-        return TextView(this).apply {
-            id = View.generateViewId()
-            text = value
-            typeface = look.bold
-            setTextColor(Look.IVORY)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (small) 12f else 16f)
-            includeFontPadding = false
-            maxLines = 1
-            gravity = Gravity.CENTER
-            isFocusable = true
-            isFocusableInTouchMode = true
-            if (small) setPadding(dp(13), dp(2), dp(13), dp(2)) else setPadding(dp(20), dp(3), dp(20), dp(3))
-            minWidth = dp(if (small) 0 else 104)
-            background = look.button(false)
-            setOnFocusChangeListener { view, focused ->
-                view.background = look.button(focused)
-                (view as TextView).setTextColor(if (focused) Look.NIGHT else Look.IVORY)
-                grow(view, focused, 1.05f)
-            }
-            setOnClickListener { onOk() }
-        }
     }
 
     /** One line of a list. It fills the panel and does not grow, so the list never cuts it. */
@@ -1773,12 +1380,6 @@ class HomeActivity : Activity() {
                 topMargin = -(px * 0.26f).toInt()
                 bottomMargin = -(px * 0.10f).toInt()
             }
-        }
-    }
-
-    private fun rounded(radius: Int) = object : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) {
-            outline.setRoundRect(0, 0, view.width, view.height, dp(radius).toFloat())
         }
     }
 
@@ -1877,34 +1478,19 @@ class HomeActivity : Activity() {
 
     data class InstalledMax(val packageName: String, val title: String, val version: String)
 
-    /** The views of the prayer card that change with the clock. */
-    private class PrayerBoard(
-        val city: City,
-        val method: PrayerMethod,
-        val hanafiAsr: Boolean,
-        val titles: List<String>,
-        val cells: List<LinearLayout>,
-        val names: List<TextView>,
-        val times: List<TextView>,
-        val current: TextView,
-        val leftFor: TextView,
-        val left: TextView,
-        val place: TextView,
-        val placeName: String,
-    )
-
     private class WeatherBoard(val box: View, val degrees: TextView, val sky: TextView, val place: TextView)
 
     /** The day card, and which of its two texts is showing. */
+    private class DayText(val title: String, val text: String, val source: String)
+
     private class DailyCard(
         val title: TextView,
         val text: TextView,
         val source: TextView,
-        val ayah: Daily.Entry,
-        val hadith: Daily.Entry,
-        var onAyah: Boolean = true,
-        /** Sized to its place instead of cut: the horizon look has one low band for it. */
-        val fitted: Boolean = false,
+        val star: View,
+        val texts: List<DayText>,
+        val places: Scene.Places,
+        var at: Int = 0,
     )
 
     private class ReaderItem(val text: String, val note: String)
@@ -1943,8 +1529,6 @@ class HomeActivity : Activity() {
         @Volatile var userActed = false
         /** Back from a page sooner than this, nobody read it: it closed by itself. */
         const val BOUNCED = 2_500L
-        private const val BAND_WIDTH = 596
-        private const val BAND_HEIGHT = 110
         const val TAG_CARD_BUTTON = "card-button"
         const val TAG_APP = "app-tile"
         const val TAG_SETTINGS = "settings"

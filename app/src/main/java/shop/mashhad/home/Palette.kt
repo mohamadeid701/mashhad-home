@@ -1,8 +1,9 @@
 package shop.mashhad.home
 
 /**
- * A look the user picks in settings. [MASHHAD] is the Mashhad app's own navy and gold over its cinema backdrop,
- * and the one a fresh install opens with. The other four are the Ramadan look in four colours.
+ * A look the user picks in settings. [MASHHAD] is the Mashhad app's own navy and gold, a strip of film, and the one a
+ * fresh install opens with. [HORIZON] is the sky of this hour, [MOSQUE] an arcade, and the other four are one
+ * Ramadan look in four colours. Each is drawn by its own [Scene].
  */
 enum class Palette(
     /** Saved on devices, so an id is never renamed. */
@@ -13,9 +14,9 @@ enum class Palette(
     val gold: Long,
     val ivory: Long,
     val muted: Long,
-    /** Night sky, lanterns and the dhikr arch instead of the cinema backdrop. */
+    /** The street of lanterns, one for each prayer. */
     val ramadan: Boolean = true,
-    /** The mosque look: the clock in the middle, the prayer card with a mosque at dusk, the apps in a glass bar. */
+    /** The arcade around the courtyard, a lamp in every arch. */
     val mosque: Boolean = false,
     /** The horizon look: the screen is the sky of this hour, the prayers stand on the sun's way. */
     val horizon: Boolean = false,
@@ -41,6 +42,12 @@ enum class Palette(
 
     companion object {
         val DEFAULT = MASHHAD
+
+        /** The Ramadan look in its four colours. */
+        val RAMADAN = entries.filter { it.ramadan }
+
+        /** The looks as the user goes through them. Ramadan is one of them, whatever its colour. */
+        val LOOKS = listOf(MASHHAD, HORIZON, RAMADAN.first(), MOSQUE)
 
         fun byId(id: String): Palette = entries.firstOrNull { it.id == id } ?: DEFAULT
     }
