@@ -26,8 +26,10 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.7.3` (version 0.7.3), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.3.md first.
-`trial/0.7.2` remains the previous trial.
+Phase 1 trial is on branch `trial/0.7.4` (version 0.7.4), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.7.4.md first.
+`trial/0.7.3` remains the previous trial.
+- The owner's real box (Android TV) accepts the home choice and forgets it after a restart. «الفتح مع تشغيل البوكس» is the main path; the home-choice row is last. Settings end with a report of the last start.
+- A long press on an app tile moves it along the row or opens Android's uninstall question. The order is saved in `HomeStore.appOrder`.
 - The Mashhad look now sits on the star lattice (`StarLattice`); the cinema picture is a choice in settings. The top line keeps one button, settings; adhkar open from inside it (owner, 2026-12-31).
 - The screen width is fixed at 960dp in `attachBaseContext`, so sizes match on 720p, Full HD and 4K. Draw every size for that canvas.
 - The prayer card and the day card are display only: the remote does not stop on them (owner, 2026-12-31). Their choices live in settings.

@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.7.3 on branch `trial/0.7.3` (0.7.2 stays on `trial/0.7.2`)
+**Version**: 0.7.4 on branch `trial/0.7.4` (0.7.3 stays on `trial/0.7.3`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -96,6 +96,10 @@
 ## 0.7.3 (2026-12-31, branch `trial/0.7.3`)
 - Star-lattice backdrop for the Mashhad look (cinema kept as a choice), more see-through cards, a dressed day card, adhkar inside settings, smaller app tiles, width fixed at 960dp.
 - First build meant to arrive by self-update.
+
+## 0.7.4 (2026-12-31, branch `trial/0.7.4`)
+- The owner's box forgets the home choice after a restart. Open-at-boot is now the main path, offered right after the home choice, and settings show a report of the last start.
+- Long press on an app: move it or uninstall it.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

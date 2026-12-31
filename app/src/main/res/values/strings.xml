@@ -83,7 +83,7 @@
     <string name="no_apps">لا توجد تطبيقات أخرى</string>
     <string name="back_hint">رجوع يغلق هذه القائمة</string>
     <string name="guide_title">اجعل مشهد هوم الشاشة الرئيسية</string>
-    <string name="guide_1">1. انزل بالريموت إلى «مشهد هوم» في القائمة على اليسار</string>
+    <string name="guide_1">1. انزل بالريموت كبسة واحدة إلى «مشهد هوم»</string>
     <string name="guide_2">2. اضغط موافق لتصير الدائرة عنده</string>
     <string name="guide_3">3. اضغط رجوع حتى تعود إلى هنا</string>
     <string name="guide_note">الكتابة الإنجليزية شرح من النظام نفسه، وليست خطأ.</string>
@@ -118,4 +118,14 @@
     <string name="set_backdrop">الخلفية</string>
     <string name="backdrop_islamic">زخرفة إسلامية</string>
     <string name="backdrop_cinema">سينمائية</string>
+    <string name="boot_ready">مفعّل: مشهد هوم يفتح بعد تشغيل البوكس</string>
+    <string name="report_android">أندرويد %1$s</string>
+    <string name="report_none">آخر تشغيل: لم تصل إشارة التشغيل</string>
+    <string name="report_seen">آخر تشغيل: وصلت الإشارة</string>
+    <string name="report_opened">آخر تشغيل: فتح مشهد هوم</string>
+    <string name="report_blocked">آخر تشغيل: البوكس منع الفتح</string>
+    <string name="app_move">انقل</string>
+    <string name="app_move_hint">حرّكه بالسهمين يمين ويسار، ثم اضغط موافق</string>
+    <string name="app_first">اجعله الأول بعد مشهد</string>
+    <string name="app_remove">احذف التطبيق من البوكس</string>
 </resources>

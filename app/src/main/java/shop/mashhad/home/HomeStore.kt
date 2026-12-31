@@ -35,10 +35,29 @@ class HomeStore(context: Context) {
         sp.edit().putBoolean(ASKED, true).apply()
     }
 
-    private companion object {
-        const val KEY = "state"
-        const val ASKED = "asked-open-at-boot"
-        const val BOOT = "boot"
-        const val WEATHER = "weather"
+    /** The user's own order of the app row, as package names. Apps not named here follow in their usual order. */
+    fun appOrder(): List<String> = sp.getString(ORDER, "").orEmpty().split("\n").filter { it.isNotBlank() }
+
+    fun saveAppOrder(order: List<String>) {
+        sp.edit().putString(ORDER, order.joinToString("\n")).apply()
+    }
+
+    /** What the last start of the box led to: nothing heard, signal heard, opened, or kept from opening. */
+    fun bootResult(): Int = sp.getInt(BOOT_RESULT, 0)
+
+    fun saveBootResult(result: Int) {
+        sp.edit().putInt(BOOT_RESULT, result).apply()
+    }
+
+    companion object {
+        const val BOOT_SEEN = 1
+        const val BOOT_OPENED = 2
+        const val BOOT_BLOCKED = 3
+        private const val BOOT_RESULT = "boot-result"
+        private const val ORDER = "app-order"
+        private const val KEY = "state"
+        private const val ASKED = "asked-open-at-boot"
+        private const val BOOT = "boot"
+        private const val WEATHER = "weather"
     }
 }

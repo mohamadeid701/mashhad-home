@@ -315,4 +315,15 @@ class TrialLogicTest {
         val off = HomeState(autoUpdate = false)
         assertEquals(off, HomeState.decode(off.encode()))
     }
+
+    @Test
+    fun theAppRowKeepsTheUsersOrderAndMovesOneStepAtATime() {
+        val apps = listOf("chrome", "kodi", "vlc", "youtube")
+        assertEquals(listOf("vlc", "chrome", "kodi", "youtube"), AppList.ordered(apps, listOf("vlc", "gone"), { it }))
+        assertEquals(apps, AppList.ordered(apps, emptyList(), { it }))
+        assertEquals(listOf("chrome", "vlc", "kodi", "youtube"), AppList.moved(apps, "vlc", -1))
+        assertEquals(listOf("chrome", "kodi", "youtube", "vlc"), AppList.moved(apps, "vlc", 1))
+        assertEquals(apps, AppList.moved(apps, "chrome", -1))
+        assertEquals(apps, AppList.moved(apps, "youtube", 1))
+    }
 }

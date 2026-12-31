@@ -57,6 +57,10 @@ class HomeActivity : Activity() {
     private var weatherFails = 0
     private var overlay: View? = null
     private var homeGuide: View? = null
+    private var afterHomeChoice = false
+    private var rowOrder: List<String> = emptyList()
+    /** The app being carried along the row with the arrows, after «انقل» in its menu. */
+    private var movingApp: String? = null
     private var overlayBack: (() -> Unit)? = null
     private var reader: Reader? = null
     private var previewing = false
@@ -167,6 +171,11 @@ class HomeActivity : Activity() {
         homeGuide = null
         if (overlay == null) refreshHome()
         openStartApp()
+        // The box may forget the home choice after a restart, so the permission that survives is offered right after it.
+        if (afterHomeChoice) {
+            afterHomeChoice = false
+            if (!bootAllowed() && overlay == null) offerOpenAtBoot()
+        }
         askOpenAtBoot()
         if (store.load().autoUpdate) Updater.check(this)
         startClock()
@@ -231,7 +240,8 @@ class HomeActivity : Activity() {
     private fun askOpenAtBoot() {
         if (store.asked() || overlay != null) return
         store.saveAsked()
-        if (android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this) || isHomeScreen()) return
+        // Asked even where we are the home screen: boxes forget that choice after a restart.
+        if (bootAllowed()) return
         showList(
             getString(R.string.ask_boot),
             listOf(
@@ -244,6 +254,12 @@ class HomeActivity : Activity() {
             back = ::backHome,
         )
     }
+
+    /**
+     * Whether the launcher may open itself after the box starts. Up to Android 9 any app may.
+     * From Android 10 it needs the user's "appear over other apps" permission.
+     */
+    private fun bootAllowed(): Boolean = android.os.Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(this)
 
     /** Whether the box has accepted this app as its home screen. */
     private fun isHomeScreen(): Boolean = try {
@@ -287,6 +303,7 @@ class HomeActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         userActed = true
         reader?.let { return readerKey(it, event) }
+        movingApp?.let { return moveKey(it, event) }
         val back = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
         if (back) {
             // Back goes one step: from a list inside settings to settings, and from there to the home screen.
@@ -294,6 +311,55 @@ class HomeActivity : Activity() {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** While an app is being carried: the two arrows move it one place, and OK or back puts it down. */
+    private fun moveKey(app: String, event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        when (event.keyCode) {
+            // The row runs right to left: left is toward its end.
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val by = if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) 1 else -1
+                store.saveAppOrder(AppList.moved(rowOrder, app, by))
+                showHome()
+                appTiles[app]?.let { tile -> tile.post { tile.requestFocus() } }
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
+                movingApp = null
+                showHome()
+                appTiles[app]?.let { tile -> tile.post { tile.requestFocus() } }
+            }
+        }
+        return true
+    }
+
+    private fun openAppMenu(app: Launchable) {
+        showList(
+            app.label,
+            listOf(
+                getString(R.string.app_move) to {
+                    backHome()
+                    movingApp = app.packageName
+                    showHome()
+                    appTiles[app.packageName]?.let { tile -> tile.post { tile.requestFocus() } }
+                    Toast.makeText(this, getString(R.string.app_move_hint), Toast.LENGTH_LONG).show()
+                },
+                getString(R.string.app_first) to {
+                    store.saveAppOrder(listOf(app.packageName) + rowOrder.filter { it != app.packageName })
+                    backHome()
+                },
+                getString(R.string.app_remove) to {
+                    backHome()
+                    // Android asks its own "uninstall?" question. Nothing is removed without that yes.
+                    try {
+                        startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: RuntimeException) {
+                        openFailed()
+                    }
+                },
+            ),
+            back = ::backHome,
+        )
     }
 
     /** Rebuilds only when something changed, so returning from an app keeps the remote where it was. */
@@ -306,7 +372,7 @@ class HomeActivity : Activity() {
     private fun homeKey(): String {
         val state = store.load()
         val day = Cities.byId(state.cityId)?.let { LocalDate.now(it.zoneId()) }
-        return listOf(state.encode(), day, LocalDate.now(), installedMax(), AppList.fingerprint(this)).joinToString("\n")
+        return listOf(state.encode(), day, LocalDate.now(), installedMax(), AppList.fingerprint(this), store.appOrder()).joinToString("\n")
     }
 
     private fun showHome(key: String = homeKey()) {
@@ -589,11 +655,12 @@ class HomeActivity : Activity() {
         val mashhad = MaxCatalog.forRow(installed, state.chosenPackage)
         val all = AppList.load(this)
         val ours = all.firstOrNull { it.packageName == mashhad }
-        val others = all.filterNot { app ->
+        val others = AppList.ordered(all.filterNot { app ->
             // An older app with the very same name is left out too, so the row never says «مشهد» twice.
             app.packageName in OWN_PACKAGES || app.packageName in MaxCatalog.packages ||
                 (ours != null && app.label.trim() == getString(R.string.mashhad_app))
-        }
+        }, store.appOrder()) { it.packageName }
+        rowOrder = others.map { it.packageName }
         val strip = row().apply { setPadding(dp(40), dp(10), dp(40), dp(10)) }
         val first = if (ours != null) {
             appTile(ours.label.let { getString(R.string.mashhad_app) }, ours.banner, ours.icon, true) { launchApp(ours) }
@@ -610,7 +677,13 @@ class HomeActivity : Activity() {
             strip.addView(tile, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
         }
         others.forEach { app ->
-            val tile = appTile(app.label, app.banner, app.icon, false) { launchApp(app) }
+            val tile = appTile(app.label, app.banner, app.icon, false) { if (movingApp == null) launchApp(app) }
+            // A long press on OK: move the app along the row, or remove it from the box.
+            tile.setOnLongClickListener {
+                openAppMenu(app)
+                true
+            }
+            if (app.packageName == movingApp) tile.background = look.nowPrayer()
             appTiles[app.packageName] = tile
             strip.addView(tile, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
         }
@@ -893,11 +966,14 @@ class HomeActivity : Activity() {
             applyChange()
             openSettings(at)
         }
-        // The three lines about how the box starts come early: they were missed at the bottom of the list.
-        rows += Setting(getString(R.string.set_home), getString(if (isHomeScreen()) R.string.enabled_f else R.string.set_home_do)) {
-            // The system's own screen is see-through on some boxes, so ours goes back to the plain home first.
-            backHome()
-            offerAsHome()
+        // The lines about how the box starts come early: they were missed at the bottom of the list.
+        // First of the start-up lines: on the owner's box this is the only way that survives a restart.
+        rows += Setting(getString(R.string.set_boot), getString(if (bootAllowed()) R.string.enabled else R.string.set_home_do)) {
+            if (bootAllowed()) Toast.makeText(this, getString(R.string.boot_ready), Toast.LENGTH_LONG).show()
+            else {
+                backHome()
+                offerOpenAtBoot()
+            }
         }
         val startLabel = if (state.startPackage.startsWith(TvInputs.PREFIX)) {
             TvInputs.list(this).firstOrNull { TvInputs.PREFIX + it.id == state.startPackage }?.label
@@ -905,12 +981,6 @@ class HomeActivity : Activity() {
             AppList.load(this).firstOrNull { it.packageName == state.startPackage }?.label
         }
         rows += Setting(getString(R.string.set_start), startLabel ?: getString(R.string.start_home)) { openStartApps(again, chosen) }
-        // Before Android 6 an app may always open itself, and there is nothing to allow.
-        val atBoot = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)
-        rows += Setting(getString(R.string.set_boot), getString(if (atBoot) R.string.enabled else R.string.set_home_do)) {
-            backHome()
-            offerOpenAtBoot()
-        }
         rows += Setting(getString(R.string.set_update), getString(if (state.autoUpdate) R.string.enabled else R.string.off)) {
             change(state.copy(autoUpdate = !state.autoUpdate))
             if (!state.autoUpdate) Updater.check(this, force = true)
@@ -942,6 +1012,12 @@ class HomeActivity : Activity() {
             rows += Setting(getString(R.string.asr), getString(if (state.hanafiAsr(city)) R.string.asr_hanafi else R.string.asr_standard)) {
                 change(state.copy(asr = if (state.hanafiAsr(city)) HomeState.STANDARD else HomeState.HANAFI))
             }
+        }
+        // Last: many boxes forget this choice after a restart (the owner's does), and its screen is the system's own.
+        rows += Setting(getString(R.string.set_home), getString(if (isHomeScreen()) R.string.enabled_f else R.string.set_home_do)) {
+            // The system's own screen is see-through on some boxes, so ours goes back to the plain home first.
+            backHome()
+            offerAsHome()
         }
         return rows
     }
@@ -997,6 +1073,8 @@ class HomeActivity : Activity() {
         panel.addView(more(scroll))
         panel.addView(gap(6))
         panel.addView(label("${getString(R.string.app_name)} · ${getString(R.string.version_label, ltr(versionName()))}", 12f, Look.MUTED, false))
+        // What happened at the last start of the box, so a tester can read it out without a computer.
+        panel.addView(label(bootReport(), 11f, Look.MUTED, false))
         layer.addView(panel, FrameLayout.LayoutParams(w - left - pw - dp(52), MATCH, Gravity.RIGHT).apply {
             rightMargin = dp(24)
             topMargin = dp(28)
@@ -1058,6 +1136,7 @@ class HomeActivity : Activity() {
         showGuide(R.string.guide_title, listOf(R.string.guide_1, R.string.guide_2, R.string.guide_3), R.string.guide_limit) {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                afterHomeChoice = true
                 true
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(this, getString(R.string.make_home_hint), Toast.LENGTH_LONG).show()
@@ -1072,7 +1151,7 @@ class HomeActivity : Activity() {
      * nothing else with it here: the launcher draws nothing over other apps.
      */
     private fun offerOpenAtBoot() {
-        if (android.os.Build.VERSION.SDK_INT < 23) return
+        if (bootAllowed()) return
         showGuide(R.string.boot_title, listOf(R.string.boot_1, R.string.boot_2, R.string.boot_3), R.string.boot_limit) {
             val uri = Uri.parse("package:$packageName")
             val screens = listOf(
@@ -1213,6 +1292,17 @@ class HomeActivity : Activity() {
 
     /** A version such as 1.3.19-play keeps its own left-to-right order inside an Arabic line. */
     private fun ltr(text: String) = "\u2066$text\u2069"
+
+    private fun bootReport(): String {
+        val android = getString(R.string.report_android, ltr("${android.os.Build.VERSION.RELEASE} (${android.os.Build.VERSION.SDK_INT})"))
+        val signal = getString(when (store.bootResult()) {
+            HomeStore.BOOT_OPENED -> R.string.report_opened
+            HomeStore.BOOT_BLOCKED -> R.string.report_blocked
+            HomeStore.BOOT_SEEN -> R.string.report_seen
+            else -> R.string.report_none
+        })
+        return "$android · $signal"
+    }
 
     private fun versionName(): String = try {
         @Suppress("DEPRECATION")

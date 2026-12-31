@@ -23,6 +23,20 @@ object AppList {
      * The apps with their pictures. Loading the pictures is the slow part on a weak box, so the list is
      * kept until an app is installed, removed or updated.
      */
+    /** The row in the user's order: the apps he placed, in his order, then the rest as they come. */
+    fun <T> ordered(apps: List<T>, order: List<String>, name: (T) -> String): List<T> {
+        val place = order.withIndex().associate { it.value to it.index }
+        return apps.withIndex().sortedWith(compareBy({ place[name(it.value)] ?: Int.MAX_VALUE }, { it.index })).map { it.value }
+    }
+
+    /** The order after one app steps one place: [by] is +1 toward the end of the row, -1 toward its start. */
+    fun moved(shown: List<String>, name: String, by: Int): List<String> {
+        val at = shown.indexOf(name)
+        val to = at + by
+        if (at < 0 || to < 0 || to >= shown.size) return shown
+        return shown.toMutableList().apply { add(to, removeAt(at)) }
+    }
+
     fun load(context: Context): List<Launchable> {
         val key = fingerprint(context)
         if (key != cachedFor) {

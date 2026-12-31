@@ -24,12 +24,19 @@ class BootReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         HomeActivity.userActed = false
         // Held open until the last look: once released, Android may freeze the app while it is covered.
+        val store = HomeStore(app)
+        val boot = action != Intent.ACTION_MY_PACKAGE_REPLACED
+        if (boot) store.saveBootResult(HomeStore.BOOT_SEEN)
         val pending = goAsync()
         val handler = Handler(Looper.getMainLooper())
         LOOKS.forEachIndexed { index, at ->
             handler.postDelayed({
                 if (!HomeActivity.userActed && !HomeActivity.inFront) open(app)
-                if (index == LOOKS.lastIndex) pending.finish()
+                if (index == LOOKS.lastIndex) {
+                    // Read back in settings: whether the box let us through.
+                    if (boot && !HomeActivity.userActed) store.saveBootResult(if (HomeActivity.inFront) HomeStore.BOOT_OPENED else HomeStore.BOOT_BLOCKED)
+                    pending.finish()
+                }
             }, at)
         }
     }
