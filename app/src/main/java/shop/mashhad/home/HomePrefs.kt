@@ -23,6 +23,8 @@ data class HomeState(
     val startPackage: String = "",
     /** Whether the launcher fetches its own newer versions. */
     val autoUpdate: Boolean = true,
+    /** The Mashhad look over the cinema picture of the Mashhad app instead of the star lattice. */
+    val cinema: Boolean = false,
 ) {
     val palette: Palette get() = Palette.byId(paletteId)
 
@@ -50,6 +52,7 @@ data class HomeState(
         if (showWeather) "1" else "0",
         startPackage,
         if (autoUpdate) "1" else "0",
+        if (cinema) "1" else "0",
     ).joinToString("\n")
 
     companion object {
@@ -79,6 +82,7 @@ data class HomeState(
                 showWeather = p.getOrNull(12) != "0",
                 startPackage = p.getOrNull(13).orEmpty(),
                 autoUpdate = p.getOrNull(14) != "0",
+                cinema = p.getOrNull(15) == "1",
             )
         }
     }

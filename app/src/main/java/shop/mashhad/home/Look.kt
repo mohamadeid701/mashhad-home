@@ -71,7 +71,8 @@ class Look(context: Context) {
         val IVORY get() = palette.ivory.toInt()
         val GOLD get() = palette.gold.toInt()
         val MUTED get() = palette.muted.toInt()
-        val GLASS get() = palette.between(0.10f, 0xCC)
+        /** Cards let the backdrop show through. */
+        val GLASS get() = palette.between(0.10f, 0x9E)
         val SHEET get() = palette.between(0.20f, 0xF7)
         val BUTTON get() = palette.between(0.45f, 0xCC)
         val TILE_FOCUSED get() = palette.between(0.80f, 0xF0)

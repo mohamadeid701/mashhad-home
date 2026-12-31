@@ -227,3 +227,83 @@ class DhikrArch(context: Context, private val palette: Palette, look: Look) : Vi
         val DHIKR = listOf("سبحان الله", "الحمد لله", "لا إله إلا الله", "الله أكبر", "أستغفر الله")
     }
 }
+
+/**
+ * The backdrop of the Mashhad look: its own navy, with the eight-pointed star lattice of Islamic geometry
+ * in faint gold, stronger toward the top and gone behind the app row. Painted once into a bitmap.
+ * The lattice is plain geometry (two squares on every crossing), not a drawing of anything.
+ */
+@SuppressLint("ViewConstructor")
+class StarLattice(context: Context, private val palette: Palette) : View(context) {
+    private var picture: Bitmap? = null
+    private val stretch = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val whole = android.graphics.Rect()
+
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        if (w <= 0 || h <= 0) return
+        // Thin lines need more than the half size the soft night sky gets, but never more than 1280 x 720.
+        val pw = w.coerceIn(1, 1280)
+        val ph = (pw * h.toLong() / w).toInt().coerceAtLeast(1)
+        picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.RGB_565).also { paint(Canvas(it), pw, ph) }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        whole.set(0, 0, width, height)
+        picture?.let { canvas.drawBitmap(it, null, whole, stretch) }
+    }
+
+    private fun paint(canvas: Canvas, w: Int, h: Int) {
+        val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        brush.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), palette.dusk.toInt(), palette.night.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), brush)
+        canvas.scale(w / 960f, h / 540f)
+
+        // A warm light behind the clock corner, and a cool one opposite, so the navy is not flat.
+        brush.shader = RadialGradient(820f, 20f, 520f, 0x38E6BC6A, 0x00E6BC6A, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 960f, 540f, brush)
+        brush.shader = RadialGradient(120f, 500f, 460f, 0x30408CFF, 0x00408CFF, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 960f, 540f, brush)
+
+        val gold = palette.gold.toInt() and 0xFFFFFF
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+            shader = LinearGradient(0f, 0f, 0f, 540f, intArrayOf(gold or (0x40 shl 24), gold or (0x1C shl 24), gold or (0x08 shl 24)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        }
+        val step = 60f
+        val r = step / 2f
+        val k = r * 0.7071f
+        val path = Path()
+        var y = 0f
+        while (y <= 540f + step) {
+            var x = 0f
+            while (x <= 960f + step) {
+                // One square standing on its corner, one lying flat: together the eight-pointed star.
+                path.moveTo(x, y - r); path.lineTo(x + r, y); path.lineTo(x, y + r); path.lineTo(x - r, y); path.close()
+                path.moveTo(x - k, y - k); path.lineTo(x + k, y - k); path.lineTo(x + k, y + k); path.lineTo(x - k, y + k); path.close()
+                x += step
+            }
+            y += step
+        }
+        canvas.drawPath(path, line)
+    }
+}
+
+/** A small eight-pointed star in gold, used as the mark of the day card and in its divider. */
+@SuppressLint("ViewConstructor")
+class StarMark(context: Context, private val color: Int) : View(context) {
+    private val brush = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val path = Path()
+
+    override fun onDraw(canvas: Canvas) {
+        val r = minOf(width, height) / 2f
+        val k = r * 0.7071f
+        val x = width / 2f
+        val y = height / 2f
+        path.reset()
+        path.moveTo(x, y - r); path.lineTo(x + r, y); path.lineTo(x, y + r); path.lineTo(x - r, y); path.close()
+        path.moveTo(x - k, y - k); path.lineTo(x + k, y - k); path.lineTo(x + k, y + k); path.lineTo(x - k, y + k); path.close()
+        brush.color = color
+        canvas.drawPath(path, brush)
+    }
+}

@@ -114,4 +114,8 @@
     <string name="set_update">التحديث التلقائي</string>
     <string name="off">متوقف</string>
     <string name="update_found">يوجد تحديث لمشهد هوم %1$s، جارٍ تنزيله</string>
+    <string name="open">افتح</string>
+    <string name="set_backdrop">الخلفية</string>
+    <string name="backdrop_islamic">زخرفة إسلامية</string>
+    <string name="backdrop_cinema">سينمائية</string>
 </resources>

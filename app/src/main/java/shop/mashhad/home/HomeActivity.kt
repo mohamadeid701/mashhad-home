@@ -98,6 +98,20 @@ class HomeActivity : Activity() {
         }
     }
 
+    /**
+     * Every size here is drawn for a TV canvas 960dp wide. Full HD and most 4K boxes report exactly that, but some
+     * report another density, and everything comes out too small or too large. So the width is fixed at 960dp:
+     * the screen looks the same on 720p, Full HD and 4K.
+     */
+    override fun attachBaseContext(base: android.content.Context) {
+        val metrics = base.resources.displayMetrics
+        val longSide = maxOf(metrics.widthPixels, metrics.heightPixels)
+        if (longSide <= 0) return super.attachBaseContext(base)
+        val config = android.content.res.Configuration(base.resources.configuration)
+        config.densityDpi = Math.round(longSide * 160f / 960f)
+        super.attachBaseContext(base.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = HomeStore(this)
@@ -126,8 +140,9 @@ class HomeActivity : Activity() {
             }
         } else {
             lanterns = emptyList()
-            // The same backdrop as the Mashhad app, so the box feels like one product.
-            stage.addView(ImageView(this).apply {
+            if (!store.load().cinema) stage.addView(StarLattice(this, Look.palette), match())
+            // Or the same backdrop as the Mashhad app, by choice in settings.
+            else stage.addView(ImageView(this).apply {
                 setImageResource(R.drawable.cinema_background)
                 scaleType = ImageView.ScaleType.CENTER_CROP
             }, match())
@@ -317,7 +332,6 @@ class HomeActivity : Activity() {
         // The top line is the clock and the date only. The two buttons stay, small, in the corner,
         // so the cards below get the room (owner, 2026-12-30). The app's name is not shown here.
         val settings = textButton(getString(R.string.settings), small = true) { openSettings(0) }.apply { tag = TAG_SETTINGS }
-        val adhkar = textButton(getString(R.string.adhkar), small = true) { openAdhkar(0) }
         val header = row().apply { gravity = Gravity.CENTER_VERTICAL }
         clockView = label("--:--", 46f, Look.GOLD, true)
         header.addView(clockView)
@@ -344,8 +358,6 @@ class HomeActivity : Activity() {
         weatherBoard = WeatherBoard(weather, degrees, sky, place)
         header.addView(weather, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(18) })
         header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        header.addView(adhkar)
-        header.addView(space(8))
         header.addView(settings)
         page.addView(header, LinearLayout.LayoutParams(MATCH, dp(56)))
 
@@ -361,7 +373,7 @@ class HomeActivity : Activity() {
             cards.addView(right ?: View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
             cards.addView(left ?: View(this), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = dp(14) })
             page.addView(gap(12))
-            page.addView(cards, LinearLayout.LayoutParams(MATCH, dp(212)))
+            page.addView(cards, LinearLayout.LayoutParams(MATCH, dp(236)))
         }
 
         page.addView(gap(14))
@@ -373,21 +385,11 @@ class HomeActivity : Activity() {
             marginEnd = -dp(40)
         })
 
-        val cardButtons = ArrayList<View>()
-        collectTagged(page, TAG_CARD_BUTTON, cardButtons)
         val appButtons = ArrayList<View>()
         collectTagged(page, TAG_APP, appButtons)
-        val below = cardButtons.firstOrNull()?.id ?: appButtons.firstOrNull()?.id ?: settings.id
-        cardButtons.forEachIndexed { index, button ->
-            button.nextFocusDownId = appButtons.firstOrNull()?.id ?: settings.id
-            // The left card sits under the settings button, the right one under adhkar.
-            button.nextFocusUpId = if (button === left) settings.id else adhkar.id
-            if (index > 0) button.nextFocusRightId = cardButtons[index - 1].id
-            if (index + 1 < cardButtons.size) button.nextFocusLeftId = cardButtons[index + 1].id
-        }
-        appButtons.forEach { it.nextFocusUpId = cardButtons.firstOrNull()?.id ?: adhkar.id }
-        settings.nextFocusDownId = cardButtons.lastOrNull()?.id ?: below
-        adhkar.nextFocusDownId = below
+        // The cards are display only, so the remote has two lines: the settings button, and the apps.
+        appButtons.forEach { it.nextFocusUpId = settings.id }
+        settings.nextFocusDownId = appButtons.firstOrNull()?.id ?: settings.id
         if (overlay == null) {
             // The screen opens on Mashhad, the first tile. Wait for layout: the row can only place
             // itself on a tile once its width is known, and asking earlier leaves the tile off screen.
@@ -400,16 +402,23 @@ class HomeActivity : Activity() {
     /** The ayah and the hadith of today, turning between the two. The full text is under «الأذكار». */
     private fun dayCard(): View {
         // Shown only: the remote does not stop on it (owner, 2026-12-31). The full text is under «الأذكار».
-        val card = card(column())
+        val card = card(column()).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        // Title between two small stars, the text in the middle, then a thin gold line with a star, and the source.
         val top = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(View(this).apply { background = look.bar() }, LinearLayout.LayoutParams(dp(4), dp(19)))
-        val title = label("", 20f, Look.IVORY, true)
-        top.addView(title, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
-        card.addView(top)
-        val text = scripture(21f, 3)
+        top.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(11), dp(11)))
+        val title = label("", 18f, Look.GOLD, true)
+        top.addView(title, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(10); marginEnd = dp(10) })
+        top.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(11), dp(11)))
+        card.addView(top, LinearLayout.LayoutParams(WRAP, WRAP))
+        val text = scripture(24f, 3).apply { gravity = Gravity.CENTER }
         card.addView(text, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(4) })
-        val source = label("", 12f, Look.GOLD, false)
-        card.addView(source)
+        val divider = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        divider.addView(View(this).apply { setBackgroundColor(Look.alpha(Look.GOLD, 0x66)) }, LinearLayout.LayoutParams(dp(70), dp(1)))
+        divider.addView(StarMark(this, Look.GOLD), LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(8); marginEnd = dp(8) })
+        divider.addView(View(this).apply { setBackgroundColor(Look.alpha(Look.GOLD, 0x66)) }, LinearLayout.LayoutParams(dp(70), dp(1)))
+        card.addView(divider, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(8) })
+        val source = label("", 13f, Look.MUTED, false)
+        card.addView(source, LinearLayout.LayoutParams(WRAP, WRAP))
         val today = LocalDate.now()
         val board = DailyCard(title, text, source, Daily.ayahOf(today), Daily.hadithOf(today))
         fill(board)
@@ -593,17 +602,17 @@ class HomeActivity : Activity() {
             appTile(getString(R.string.get_mashhad), getDrawable(R.drawable.mashhad_logo), null, true) { downloadOfficial() }
         }
         appTiles[mashhad ?: "mashhad-download"] = first
-        strip.addView(first, LinearLayout.LayoutParams(dp(150), dp(118)))
+        strip.addView(first, LinearLayout.LayoutParams(dp(124), dp(100)))
         // A TV set or a receiver that tells Android about its sockets and tuner gets one tile for them.
         if (TvInputs.list(this).isNotEmpty()) {
             val tile = appTile(getString(R.string.inputs), null, getDrawable(android.R.drawable.ic_menu_slideshow), false) { openInputs() }
             appTiles["tv-inputs"] = tile
-            strip.addView(tile, LinearLayout.LayoutParams(dp(150), dp(118)).apply { marginStart = dp(12) })
+            strip.addView(tile, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
         }
         others.forEach { app ->
             val tile = appTile(app.label, app.banner, app.icon, false) { launchApp(app) }
             appTiles[app.packageName] = tile
-            strip.addView(tile, LinearLayout.LayoutParams(dp(150), dp(118)).apply { marginStart = dp(12) })
+            strip.addView(tile, LinearLayout.LayoutParams(dp(124), dp(100)).apply { marginStart = dp(12) })
         }
         return HorizontalScrollView(this).apply {
             isFocusable = false
@@ -644,7 +653,7 @@ class HomeActivity : Activity() {
             tile.addView(ImageView(this).apply {
                 setImageDrawable(icon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-            }, LinearLayout.LayoutParams(dp(54), dp(54)))
+            }, LinearLayout.LayoutParams(dp(44), dp(44)))
             tile.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         }
         tile.addView(label(name, 13f, if (ours) Look.GOLD else Look.IVORY, ours).apply { gravity = Gravity.CENTER })
@@ -720,13 +729,13 @@ class HomeActivity : Activity() {
         showList(getString(R.string.method), rows, back = back)
     }
 
-    private fun openAdhkar(at: Int = 0) {
-        val rows = listOf<Pair<String, () -> Unit>>(getString(R.string.today) to { openToday { openAdhkar(0) } }) +
+    private fun openAdhkar(at: Int = 0, back: () -> Unit) {
+        val rows = listOf<Pair<String, () -> Unit>>(getString(R.string.today) to { openToday { openAdhkar(0, back) } }) +
             Adhkar.groups.mapIndexed { index, group ->
                 // Back from a group lands on that group's line, not on the first one.
-                group.title to { openReader(group.title, group.items.map { ReaderItem(it.text, times(it.count)) }) { openAdhkar(index + 1) } }
+                group.title to { openReader(group.title, group.items.map { ReaderItem(it.text, times(it.count)) }) { openAdhkar(index + 1, back) } }
             }
-        showList(getString(R.string.adhkar), rows, startAt = at, back = ::backHome)
+        showList(getString(R.string.adhkar), rows, startAt = at, back = back)
     }
 
     private fun openToday(back: () -> Unit) {
@@ -855,9 +864,16 @@ class HomeActivity : Activity() {
             openSettings(at)
         }
         val rows = ArrayList<Setting>()
+        // The adhkar and the full text of the day live here now: the top of the home screen keeps one button (owner, 2026-12-31).
+        rows += Setting(getString(R.string.adhkar), getString(R.string.open)) { openAdhkar(0, again) }
         val looks = Palette.entries
         rows += Setting(getString(R.string.set_look), lookName(state.palette)) {
             change(state.copy(paletteId = looks[(looks.indexOf(state.palette) + 1) % looks.size].id))
+        }
+        if (!state.palette.ramadan) {
+            rows += Setting(getString(R.string.set_backdrop), getString(if (state.cinema) R.string.backdrop_cinema else R.string.backdrop_islamic)) {
+                change(state.copy(cinema = !state.cinema))
+            }
         }
         if (state.palette.ramadan) {
             rows += Setting(getString(R.string.lanterns), getString(if (state.lanternsMove) R.string.lanterns_move else R.string.lanterns_still)) {
