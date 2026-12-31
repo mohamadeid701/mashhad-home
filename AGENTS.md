@@ -26,8 +26,9 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.8.0` (version 0.8.0), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.8.0.md first.
-`trial/0.7.8` remains the previous trial.
+Phase 1 trial is on branch `trial/0.8.1` (version 0.8.1), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.8.1.md first.
+`trial/0.8.0` remains the previous trial.
+- Everything on the home screen keeps the time of the chosen city: clock, both dates, ayah of the day, prayers (`zoneOf`). The box's own zone is used only while no city is chosen, because many boxes come set to American time. Never call `LocalDate.now()` or a formatter without that zone.
 - Looks are scenes since 0.8.0 (`Scene.kt`): «مشهد» a strip of film, «الأفق» the sky of this hour, «رمضان» a lantern for each prayer in four colours, «المسجد» an arcade. One home layout serves all of them. A new look is a new `Scene`, drawn from our own shapes on the 960 canvas, with one idea of its own and the current prayer clear from across the room. The older notes below about cards, `showMosqueHome`, `StarLattice` as a view and the top buttons describe earlier trials.
 - Settings and adhkar are behind one tile, «القائمة», after Mashhad in the app row (owner, 2026-12-31). The remote stops on nothing above the app row. Every app icon is given the same rounded square by `AppIcon`, never redrawn or recoloured.
 - `HomeKeyService` works on the owner's box (Home button confirmed 2026-12-31). It needs `CATEGORY_HOME` in `<queries>`: without it Android 11+ hides the box's home screen from us. Never remove that line.

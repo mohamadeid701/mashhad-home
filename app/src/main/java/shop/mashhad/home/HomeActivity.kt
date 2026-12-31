@@ -74,15 +74,17 @@ class HomeActivity : Activity() {
         override fun run() {
             val now = Date()
             val state = store.load()
-            // A formatter keeps the time zone it was made with, and this screen stays open for days.
-            val zone = java.util.TimeZone.getDefault()
+            // The clock, the date and the prayers all keep the time of the chosen city. Many boxes come set to
+            // American time and nobody corrects them, so the box's own zone is used only while no city is chosen.
+            // A formatter also keeps the time zone it was made with, and this screen stays open for days.
+            val here = zoneOf(state)
+            val zone = java.util.TimeZone.getTimeZone(here.id)
             clock24.timeZone = zone
             clock12.timeZone = zone
             dateFormat.timeZone = zone
-            // The big clock is the box's own clock. The prayer card names its city itself.
             clockView?.text = (if (state.clock12) clock12 else clock24).format(now)
             dateView?.text = dateFormat.format(now)
-            hijriView?.text = Hijri.format(LocalDate.now(), state.hijriShift)
+            hijriView?.text = Hijri.format(LocalDate.now(here), state.hijriShift)
             scene?.let { showScene(it, state) }
             showWeather()
             val delay = 60_000L - (now.time % 60_000L)
@@ -355,11 +357,13 @@ class HomeActivity : Activity() {
         if (key != shownKey) showHome(key)
     }
 
+    /** The time this screen keeps: the chosen city's, or the box's own until a city is chosen. */
+    private fun zoneOf(state: HomeState): java.time.ZoneId = Cities.byId(state.cityId)?.zoneId() ?: java.time.ZoneId.systemDefault()
+
     /** Everything the home screen is built from: choices, the day, and installed apps. */
     private fun homeKey(): String {
         val state = store.load()
-        val day = Cities.byId(state.cityId)?.let { LocalDate.now(it.zoneId()) }
-        return listOf(state.encode(), day, LocalDate.now(), installedMax(), AppList.fingerprint(this), store.appOrder()).joinToString("\n")
+        return listOf(state.encode(), LocalDate.now(zoneOf(state)), installedMax(), AppList.fingerprint(this), store.appOrder()).joinToString("\n")
     }
 
     private fun showHome(key: String = homeKey()) {
@@ -444,7 +448,7 @@ class HomeActivity : Activity() {
         foot.addView(source)
         band.addView(foot, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
 
-        val today = LocalDate.now()
+        val today = LocalDate.now(zoneOf(store.load()))
         val ayah = Daily.ayahOf(today).let { DayText(getString(R.string.ayah_today), it.text, it.source) }
         val hadith = Daily.hadithOf(today).let { DayText(getString(R.string.hadith_today), it.text, it.source) }
         val texts = if (!Look.palette.ramadan) listOf(ayah, hadith)
@@ -470,9 +474,7 @@ class HomeActivity : Activity() {
         val minute = now.hour * 60 + now.minute
         val next = Prayer.upcoming(all.filterIndexed { index, _ -> index != SUNRISE }, minute)
         val nextName = names[if (next.index >= SUNRISE) next.index + 1 else next.index]
-        // The big clock is the box's own. When the city keeps another time, the words say whose times these are.
-        val elsewhere = now.offset.totalSeconds * 1000 != java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
-        val leftFor = getString(R.string.left_for, nextName) + if (elsewhere) " · " + getString(R.string.by_time_of, city.name) else ""
+        val leftFor = getString(R.string.left_for, nextName)
         val left = if (next.minutes < 60) getString(R.string.minutes, next.minutes) else getString(R.string.hours_minutes, next.minutes / 60, next.minutes % 60)
         val reading = if (state.showWeather) store.weather()?.takeIf { it.cityId == city.id && System.currentTimeMillis() - it.atMillis in 0..Weather.SHOWN_FOR } else null
         view.show(
@@ -746,7 +748,7 @@ class HomeActivity : Activity() {
     }
 
     private fun openToday(back: () -> Unit) {
-        val today = LocalDate.now()
+        val today = LocalDate.now(zoneOf(store.load()))
         val ayah = Daily.ayahOf(today)
         val hadith = Daily.hadithOf(today)
         openReader(

@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.8.0 on branch `trial/0.8.0` (0.7.8 stays on `trial/0.7.8`)
+**Version**: 0.8.1 on branch `trial/0.8.1` (0.8.0 stays on `trial/0.8.0`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -115,6 +115,9 @@
 ## 0.8.0 (2026-12-31, branch `trial/0.8.0`)
 - Confirmed on the owner's box with 0.7.8: the launcher opens by itself after a restart, after a few seconds.
 - Four looks redrawn as scenes, live weather in the sky, uniform app icons, one menu tile. Smoothness on his box not seen yet.
+
+## 0.8.1 (2026-12-31, branch `trial/0.8.1`)
+- Owner on his box: likes the looks. The clock showed 23:04 with Berlin chosen at 05:04. The box is set to American time and the clock followed the box. Clock and dates follow the chosen city now, which replaces the 0.6.0 line "the big clock is the box's own clock".
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

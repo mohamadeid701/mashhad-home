@@ -89,7 +89,6 @@
     <string name="inputs">مداخل التلفزيون</string>
     <string name="more">المزيد ↓</string>
     <string name="enabled_f">مفعّلة</string>
-    <string name="by_time_of">بتوقيت %1$s</string>
     <string name="ask_boot">هل تريد أن يفتح مشهد هوم مع تشغيل البوكس؟</string>
     <string name="ask_boot_yes">نعم، اضبطه الآن</string>
     <string name="ask_boot_later">لاحقاً، من الإعدادات</string>
