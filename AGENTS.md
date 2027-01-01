@@ -26,8 +26,9 @@ When the owner adds a feature, a name, or a change:
 - Never rewrite the whole app to fit a new idea if a small addition works.
 
 ## Current phase
-Phase 1 trial is on branch `trial/0.8.2` (version 0.8.2), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.8.2.md first.
-`trial/0.8.1` remains the previous trial.
+Phase 1 trial is on branch `trial/0.9.0` (version 0.9.0), not merged to main. Read docs/TRIAL-0.6.0.md to TRIAL-0.9.0.md first.
+`trial/0.8.2` remains the previous trial.
+- Photographs live only in the «صور» look (`Photos.kt`). None goes in without its page, maker and licence in docs/PHOTOS.md, and a test stops the build otherwise. Historic places and nature only: no paid photos, no recognisable faces, no modern buildings with an owner's rights.
 - In every look the light is always on its way from the prayer that came in to the next one, also through the night from isha back to fajr (owner, 2026-12-31). `SunPath` gives the way, `Scene.lamp`, `along` and `passed` the light. No jump at a prayer or at midnight, and no light in the east before fajr. A new look must do the same.
 - Everything on the home screen keeps the time of the chosen city: clock, both dates, ayah of the day, prayers (`zoneOf`). The box's own zone is used only while no city is chosen, because many boxes come set to American time. Never call `LocalDate.now()` or a formatter without that zone.
 - Looks are scenes since 0.8.0 (`Scene.kt`): «مشهد» a strip of film, «الأفق» the sky of this hour, «رمضان» a lantern for each prayer in four colours, «المسجد» an arcade. One home layout serves all of them. A new look is a new `Scene`, drawn from our own shapes on the 960 canvas, with one idea of its own and the current prayer clear from across the room. The older notes below about cards, `showMosqueHome`, `StarLattice` as a view and the top buttons describe earlier trials.

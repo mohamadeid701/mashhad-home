@@ -25,6 +25,8 @@ data class HomeState(
     val autoUpdate: Boolean = true,
     /** The Mashhad look over the cinema picture of the Mashhad app instead of the star lattice. */
     val cinema: Boolean = false,
+    /** The photograph of the photo look. Empty: it changes with the prayers. */
+    val photoId: String = "",
 ) {
     val palette: Palette get() = Palette.byId(paletteId)
 
@@ -53,6 +55,7 @@ data class HomeState(
         startPackage,
         if (autoUpdate) "1" else "0",
         if (cinema) "1" else "0",
+        photoId,
     ).joinToString("\n")
 
     companion object {
@@ -83,6 +86,7 @@ data class HomeState(
                 startPackage = p.getOrNull(13).orEmpty(),
                 autoUpdate = p.getOrNull(14) != "0",
                 cinema = p.getOrNull(15) == "1",
+                photoId = p.getOrNull(16).orEmpty(),
             )
         }
     }

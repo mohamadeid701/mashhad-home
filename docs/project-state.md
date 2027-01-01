@@ -1,7 +1,7 @@
 # Project State - مشهد هوم
 
 **Date**: 2026-12-27
-**Version**: 0.8.2 on branch `trial/0.8.2` (0.8.1 stays on `trial/0.8.1`)
+**Version**: 0.9.0 on branch `trial/0.9.0` (0.8.2 stays on `trial/0.8.2`)
 **Not merged to main.** Main is still `431a84f` (0.1.0). `trial/0.2.0` stays at `6736964`.
 
 ## Done
@@ -121,6 +121,10 @@
 
 ## 0.8.2 (2026-12-31, branch `trial/0.8.2`)
 - Owner: the line and its light must keep moving by night too, from isha until it reaches fajr, with the light changing gradually. Done in all four looks. «شوف اليوم كامل» in the menu plays the day in 45 seconds.
+
+## 0.9.0 (2027-01-01, branch `trial/0.9.0`)
+- Fifth look «صور»: 14 free photographs, changing with the prayers or one chosen. Sources in docs/PHOTOS.md.
+- Next, shown to the owner as pictures and waiting for his choice: four clock models, and two ways to show the adhan time and the prayer after it.
 
 ## Still needs Muhammad's box
 Whether the Baumen ROM keeps مشهد هوم as the default home after a real power cycle, and whether the boot open is allowed on that Android version.

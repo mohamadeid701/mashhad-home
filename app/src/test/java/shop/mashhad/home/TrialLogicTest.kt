@@ -54,7 +54,7 @@ class TrialLogicTest {
         assertTrue(old.lanternsMove)
         // An id this version does not know falls back instead of failing.
         assertEquals(Palette.DEFAULT, Palette.byId("blue"))
-        assertEquals(listOf("mashhad", "horizon", "purple", "green", "navy", "wine", "mosque"), Palette.entries.map { it.id })
+        assertEquals(listOf("mashhad", "horizon", "purple", "green", "navy", "wine", "mosque", "photos"), Palette.entries.map { it.id })
         // A box that never chose a look opens on the Mashhad one.
         assertEquals(Palette.MASHHAD, Palette.DEFAULT)
         assertTrue(Palette.entries.filter { it.ramadan }.size == 4)
@@ -381,6 +381,27 @@ class TrialLogicTest {
     }
 
     @Test
+    fun everyPhotoHasItsFileAndItsLicenceLine() {
+        val folder = java.io.File("src/main/assets/photos")
+        val page = java.io.File("../docs/PHOTOS.md").readText()
+        assertEquals(Photo.entries.map { "${it.id}.webp" }.toSet(), folder.list()!!.toSet())
+        assertEquals(Photo.entries.size, Photo.entries.map { it.id }.toSet().size)
+        Photo.entries.forEach { p ->
+            // Nobody's work goes in without its page, its maker and its licence written down.
+            val line = page.lines().firstOrNull { "`${p.id}`" in it }
+            assertTrue(p.id, line != null && p.by in line && "unsplash.com/photos/" in line && "Free to use under the Unsplash License" in line)
+            assertEquals(p, Photo.byId(p.id))
+        }
+        assertEquals(6, Photo.OF_PRAYER.toSet().size)
+        assertTrue(Photo.OF_PRAYER.last().hour == Photo.Hour.NIGHT && Photo.OF_PRAYER[2].hour == Photo.Hour.DAY)
+        // Nothing chosen, an older saved choice, or a photo a later version took out: it changes with the prayers.
+        assertEquals(null, Photo.byId("")); assertEquals(null, Photo.byId("gone"))
+        assertEquals("", HomeState.decode(HomeState(cityId = "makkah").encode().substringBeforeLast("\n")).photoId)
+        val state = HomeState(cityId = "makkah", countryId = "sa", paletteId = "photos", photoId = "quds_day")
+        assertEquals(state, HomeState.decode(state.encode()))
+    }
+
+    @Test
     fun theLightNeverStandsStillAndComesBackFromIshaToFajr() {
         // Berlin on the last day of 2026, the night the owner saw it wait at isha. Then June, and Makkah.
         listOf(listOf(370, 497, 730, 830, 961, 1081), listOf(160, 283, 788, 1050, 1293, 12), listOf(337, 418, 744, 928, 1069, 1159)).forEach { times ->
@@ -410,7 +431,7 @@ class TrialLogicTest {
 
     @Test
     fun ramadanIsOneLookInFourColours() {
-        assertEquals(4, Palette.LOOKS.size)
+        assertEquals(5, Palette.LOOKS.size)
         assertEquals(4, Palette.RAMADAN.size)
         assertEquals(1, Palette.LOOKS.count { it.ramadan })
         // Every saved look still leads somewhere: a box that kept one of the four colours stays on it.

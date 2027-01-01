@@ -142,6 +142,7 @@ class HomeActivity : Activity() {
         val picture = when {
             Look.palette.horizon -> HorizonSky(this, Look.palette, look)
             Look.palette.mosque -> ArcadeScene(this, Look.palette, look)
+            Look.palette.photos -> PhotoScene(this, Look.palette, look, Photo.byId(state.photoId))
             Look.palette.ramadan -> LanternScene(this, Look.palette, look)
             else -> FilmScene(this, Look.palette, look, state.cinema)
         }
@@ -155,7 +156,7 @@ class HomeActivity : Activity() {
     }
 
     /** The choices that need a new picture, and not only new words on it. */
-    private fun builtFor(state: HomeState) = "${state.palette.id} ${state.cinema}"
+    private fun builtFor(state: HomeState) = "${state.palette.id} ${state.cinema} ${state.photoId}"
 
     override fun onResume() {
         super.onResume()
@@ -929,9 +930,18 @@ class HomeActivity : Activity() {
         rows += Setting(getString(R.string.set_look), lookName(state.palette)) {
             change(state.copy(paletteId = looks[(chosenLook + 1) % looks.size].id))
         }
-        if (!state.palette.ramadan && !state.palette.mosque && !state.palette.horizon) {
+        if (state.palette == Palette.MASHHAD) {
             rows += Setting(getString(R.string.set_backdrop), getString(if (state.cinema) R.string.backdrop_cinema else R.string.backdrop_islamic)) {
                 change(state.copy(cinema = !state.cinema))
+            }
+        }
+        if (state.palette.photos) {
+            rows += Setting(getString(R.string.set_photo), Photo.byId(state.photoId)?.title ?: getString(R.string.photo_of_prayer)) {
+                openPhotos(again) { id ->
+                    store.save(store.load().copy(photoId = id))
+                    applyChange()
+                    openSettings(at)
+                }
             }
         }
         if (state.palette.ramadan) {
@@ -1024,6 +1034,7 @@ class HomeActivity : Activity() {
         when {
             palette.horizon -> R.string.look_horizon
             palette.mosque -> R.string.look_mosque
+            palette.photos -> R.string.look_photos
             palette.ramadan -> R.string.look_ramadan
             else -> R.string.look_mashhad
         },
@@ -1037,6 +1048,55 @@ class HomeActivity : Activity() {
             else -> R.string.colour_purple
         },
     )
+
+    /** All the photographs at once, small, with the one in use under the remote. The first tile changes with the prayers. */
+    private fun openPhotos(back: () -> Unit, choose: (String) -> Unit) {
+        setPreview(false)
+        val page = column().apply {
+            setPadding(dp(40), dp(24), dp(40), dp(20))
+            setBackgroundColor(Look.NIGHT)
+            isClickable = true
+        }
+        val head = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(heading(getString(R.string.set_photo), 22f))
+        head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val credit = label("", 13f, Look.MUTED, false)
+        head.addView(credit)
+        page.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) })
+        val now = Photo.byId(store.load().photoId)
+        var target: View? = null
+        (listOf<Photo?>(null) + Photo.entries).chunked(5).forEach { line ->
+            val shelf = row()
+            line.forEach { photo ->
+                val title = photo?.title ?: getString(R.string.photo_of_prayer)
+                val small = PhotoTile(this, if (photo == null) Photo.OF_PRAYER else listOf(photo))
+                val name = label(title, 13f, Look.IVORY, false).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+                val tile = column().apply {
+                    setPadding(dp(3), dp(3), dp(3), dp(3))
+                    isFocusable = true
+                    isClickable = true
+                    contentDescription = title
+                    addView(small, LinearLayout.LayoutParams(MATCH, dp(90)))
+                    addView(name, LinearLayout.LayoutParams(MATCH, dp(24)).apply { topMargin = dp(3) })
+                    setOnFocusChangeListener { view, focused ->
+                        view.background = if (focused) look.row(true) else null
+                        name.setTextColor(if (focused) Look.NIGHT else if (photo == now) Look.GOLD else Look.IVORY)
+                        if (focused) credit.text = if (photo == null) getString(R.string.photo_of_prayer_hint) else getString(R.string.photo_by, ltr(photo.by))
+                    }
+                    setOnClickListener { choose(photo?.id.orEmpty()) }
+                }
+                if (photo == now) { target = tile; name.setTextColor(Look.GOLD) }
+                shelf.addView(tile, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
+            }
+            page.addView(shelf, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
+        }
+        setOverlay(page, back)
+        target?.requestFocus()
+    }
 
     /** Redraws the home screen behind settings after a choice. A new look needs a new backdrop too. */
     private fun applyChange() {

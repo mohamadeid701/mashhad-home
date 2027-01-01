@@ -142,6 +142,11 @@
     <string name="hours_minutes">%1$d س %2$02d د</string>
     <string name="look_horizon">الأفق</string>
     <string name="menu">القائمة</string>
+    <string name="look_photos">صور</string>
+    <string name="set_photo">الصورة</string>
+    <string name="photo_of_prayer">تتبدّل مع الصلاة</string>
+    <string name="photo_of_prayer_hint">صورة لكل وقت، من الفجر إلى العشاء</string>
+    <string name="photo_by">تصوير: %1$s</string>
     <string name="play_day">شوف اليوم كامل</string>
     <string name="menu_adhkar">الأذكار وآية اليوم</string>
 </resources>
